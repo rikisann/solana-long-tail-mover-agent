@@ -42,7 +42,7 @@ const list = (value) => (Array.isArray(value) ? value : []);
 async function categoryIndex(client) {
   return remember('categories', CATEGORY_LIST_TTL_MS, async () => {
     const rows = list(await cgGet('/coins/categories', {}, client));
-    return new Map(rows.map((row) => [String(row.name).toLowerCase(), { name: row.name, change: row.market_cap_change_24h, marketCap: row.market_cap }]));
+    return new Map(rows.map((row) => [String(row.name).toLowerCase(), { id: typeof row.id === 'string' ? row.id : null, name: row.name, change: row.market_cap_change_24h, marketCap: row.market_cap }]));
   }, sharedStore);
 }
 
@@ -76,12 +76,13 @@ export function topVenues(tickersResponse) {
     const usd = Number(ticker?.converted_volume?.usd);
     const name = ticker?.market?.name;
     if (!name || ticker.is_anomaly || ticker.is_stale || !Number.isFinite(usd) || usd <= 0) continue;
-    byExchange.set(name, (byExchange.get(name) ?? 0) + usd);
+    const prev = byExchange.get(name);
+    byExchange.set(name, { usd: (prev?.usd ?? 0) + usd, id: prev?.id ?? ticker.market.identifier ?? null });
   }
-  const total = [...byExchange.values()].reduce((sum, usd) => sum + usd, 0);
+  const total = [...byExchange.values()].reduce((sum, venue) => sum + venue.usd, 0);
   if (total <= 0) return null;
   return [...byExchange]
-    .map(([name, usd]) => ({ name, share: usd / total }))
+    .map(([name, venue]) => ({ name, id: typeof venue.id === 'string' ? venue.id : null, share: venue.usd / total }))
     .sort((a, b) => b.share - a.share)
     .slice(0, 3);
 }
@@ -102,12 +103,19 @@ export function tokenProfile(infoResponse) {
     holders: Number.isFinite(count) ? count : null,
     top10Share: Number.isFinite(top10) ? top10 / 100 : null,
     graduatedAt: launchpad?.completed && typeof launchpad.completed_at === 'string' ? launchpad.completed_at : null,
+    mintAuthority: typeof a.mint_authority === 'string' ? a.mint_authority : null,
+    freezeAuthority: typeof a.freeze_authority === 'string' ? a.freeze_authority : null,
+    honeypot: typeof a.is_honeypot === 'string' ? a.is_honeypot : null,
+    devHolding: a.developer_holding_percentage ?? null,
   };
 }
 
-async function profileFor(address, client) {
+/** Token info (holders, authorities, launchpad), shared by the linker and the risk card. */
+export async function profileFor(address, client) {
   if (!SOLANA_ADDRESS.test(address ?? '')) return null;
-  return tokenProfile(await cgGet(`/onchain/networks/solana/tokens/${address}/info`, {}, client));
+  return remember(`profile:${address}`, CATALYST_TTL_MS, async () =>
+    tokenProfile(await cgGet(`/onchain/networks/solana/tokens/${address}/info`, {}, client)),
+  );
 }
 
 async function timingFor(address, change24h, client) {

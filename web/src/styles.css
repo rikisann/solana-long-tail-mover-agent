@@ -1195,3 +1195,218 @@ main {
     flex-direction: column;
   }
 }
+
+/* ---------- Decision support: track record + risk ---------- */
+.decide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .decide {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.panel-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.badge {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.badge.bad {
+  color: var(--down);
+  background: var(--down-bg);
+  border-color: rgba(255, 92, 108, 0.3);
+}
+
+.badge.warn {
+  color: #ffb547;
+  background: rgba(255, 181, 71, 0.12);
+  border-color: rgba(255, 181, 71, 0.3);
+}
+
+.badge.ok {
+  color: var(--up);
+  background: var(--up-bg);
+  border-color: rgba(47, 212, 138, 0.3);
+}
+
+.panel-summary {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.panel-foot {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.panel-foot a {
+  color: var(--brand-2);
+}
+
+.checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: 10px 128px 1fr;
+  align-items: baseline;
+  gap: 9px;
+  font-size: 13px;
+}
+
+.check-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  transform: translateY(-1px);
+}
+
+.check.ok .check-dot {
+  background: var(--up);
+}
+
+.check.warn .check-dot {
+  background: #ffb547;
+}
+
+.check.bad .check-dot {
+  background: var(--down);
+}
+
+.check-label {
+  color: var(--text-2);
+}
+
+.check-detail {
+  color: var(--text);
+}
+
+.check.unknown .check-detail {
+  color: var(--muted);
+}
+
+.track-main {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.track-main > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--panel-3);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.track-k {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.track-v {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.track-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* ---------- Verify on CoinGecko ---------- */
+.verify {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(141, 198, 63, 0.28);
+  background: linear-gradient(180deg, rgba(141, 198, 63, 0.07), rgba(141, 198, 63, 0.01));
+}
+
+.verify-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gecko);
+}
+
+.verify-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.verify-link {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--panel-3);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
+  text-decoration: none;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.verify-link:hover {
+  border-color: var(--gecko);
+  background: rgba(141, 198, 63, 0.1);
+}
+
+.verify-link span {
+  color: var(--muted);
+}
+
+.verify-built {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}

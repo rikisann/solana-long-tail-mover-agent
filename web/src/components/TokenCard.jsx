@@ -1,10 +1,13 @@
 import { formatPrice, formatUsd } from '../../../src/format.js';
 import ChangePill from './ChangePill.jsx';
 import CoinGeckoCredit from './CoinGeckoCredit.jsx';
+import CoinGeckoLinks from './CoinGeckoLinks.jsx';
 import OnchainPanel from './OnchainPanel.jsx';
+import RiskCard from './RiskCard.jsx';
 import SaveButton from './SaveButton.jsx';
 import Sparkline from './Sparkline.jsx';
 import TokenIcon from './TokenIcon.jsx';
+import TrackRecord from './TrackRecord.jsx';
 import WhyPanel from './WhyPanel.jsx';
 
 function RangeBar({ token }) {
@@ -99,9 +102,16 @@ export default function TokenCard({ token, rank, saved, onSaved, compact = false
       )}
       <WhyPanel catalyst={token.catalyst} compact={compact} />
       <AgentBrief explanation={token.explanation} compact={compact} secondary={Boolean(token.catalyst)} />
+      {!compact && (token.track || token.risk) && (
+        <div className="decide">
+          <TrackRecord track={token.track} />
+          <RiskCard risk={token.risk} />
+        </div>
+      )}
       {!compact && <OnchainPanel token={token} />}
       {!compact && <Stats token={token} />}
       {!compact && <RangeBar token={token} />}
+      {!compact && <CoinGeckoLinks token={token} />}
       {footer ?? <SaveButton token={token} saved={saved} onSaved={onSaved} />}
       <p className="card-source">
         <CoinGeckoCredit compact /> ·{' '}

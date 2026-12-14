@@ -216,6 +216,11 @@ export function linkCatalysts({ coin, timing = null, news = [], insights = [], d
     kind: pick.kind,
     verdict: pick.verdict,
     timing: timingSentence(timing),
+    // What the verdict leans on, so the UI can link each piece to CoinGecko.
+    refs: {
+      sector: sector?.id ? { id: sector.id, name: sector.name } : null,
+      venues: pick.kind === 'venue' ? (venues ?? []).slice(0, 2).filter((venue) => venue.id).map(({ id, name }) => ({ id, name })) : [],
+    },
     amplifiers: amplifiers({ profile }),
     timeline: buildTimeline({ timing, stories, launch: pick.kind === 'launch' ? launch : null, anchor, causeId: pick.story?.id }),
     checked: [

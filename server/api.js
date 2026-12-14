@@ -6,7 +6,7 @@ const CACHE_MAX_ENTRIES = 200;
 const MAX_IDS = 50;
 const ID_PATTERN = /^[a-z0-9-]{1,100}$/;
 // /api/tokens spends paid CoinGecko calls on user-chosen ids: budget it per IP.
-const TOKENS_REQUEST_COST = 10;
+const TOKENS_REQUEST_COST = 40; // 6 watchlist loads a minute per IP
 
 const cache = new Map();
 

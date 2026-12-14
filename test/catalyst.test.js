@@ -134,8 +134,8 @@ test('a launchpad graduation just before the move is a strong launch catalyst', 
 
 test('tokenProfile reads holders and graduation from token info', async () => {
   const { tokenProfile } = await import('../src/catalyst/fetch.js');
-  const profile = tokenProfile({ data: { attributes: { holders: { count: 8509, distribution_percentage: { top_10: '57.88' } }, launchpad_details: { completed: true, completed_at: '2025-12-18T17:58:34.000Z' } } } });
-  assert.deepEqual(profile, { holders: 8509, top10Share: 0.5788, graduatedAt: '2025-12-18T17:58:34.000Z' });
+  const profile = tokenProfile({ data: { attributes: { holders: { count: 8509, distribution_percentage: { top_10: '57.88' } }, launchpad_details: { completed: true, completed_at: '2025-12-18T17:58:34.000Z' }, mint_authority: 'no', freeze_authority: 'no', is_honeypot: 'unknown', developer_holding_percentage: '0.0' } } });
+  assert.deepEqual(profile, { holders: 8509, top10Share: 0.5788, graduatedAt: '2025-12-18T17:58:34.000Z', mintAuthority: 'no', freezeAuthority: 'no', honeypot: 'unknown', devHolding: '0.0' });
   assert.equal(tokenProfile({}), null);
 });
 

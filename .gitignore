@@ -11,3 +11,5 @@ data/movers.json
 .env*
 demo/node_modules/
 demo/out/
+data/outcome-events.json
+data/history/

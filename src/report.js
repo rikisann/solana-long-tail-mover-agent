@@ -2,12 +2,51 @@ import { coingeckoClient } from './coingecko.js';
 import { explainMove, rangePosition, turnoverRatio } from './explain.js';
 import { compactSparkline, fetchMarketsByIds, fetchSolanaMarkets, marketContext, moverScore, rankMovers } from './movers.js';
 import { catalystsFor } from './catalyst/fetch.js';
+import { decisionsFor } from './decision.js';
 import { fetchDexActivityMany } from './onchain.js';
 
 export const SOURCE = { name: 'CoinGecko', url: 'https://www.coingecko.com' };
 
 // Watchlist ids come from the user, so fewer catalyst lookups per request.
 const WATCHLIST_CATALYSTS = 8;
+
+const CG = 'https://www.coingecko.com/en';
+const slug = (value) => (typeof value === 'string' && /^[a-z0-9_-]{1,100}$/i.test(value) ? value : null);
+
+/** One-click ways to check the agent's claims on CoinGecko and GeckoTerminal. */
+export function coingeckoLinks(coin, { dex = null, catalyst = null } = {}) {
+  const id = slug(coin.id);
+  const links = [];
+  if (id) {
+    links.push({ kind: 'coin', label: 'Coin page', url: `${CG}/coins/${id}` });
+    links.push({ kind: 'history', label: 'Price history', url: `${CG}/coins/${id}/historical_data` });
+  }
+  const sector = catalyst?.refs?.sector;
+  if (slug(sector?.id)) links.push({ kind: 'sector', label: `${sector.name} sector`, url: `${CG}/categories/${sector.id}` });
+  for (const venue of catalyst?.refs?.venues ?? []) {
+    if (slug(venue.id)) links.push({ kind: 'exchange', label: `${venue.name}`, url: `${CG}/exchanges/${venue.id}` });
+  }
+  if (dex?.topPool?.address && SOLANA_POOL.test(dex.topPool.address)) {
+    links.push({ kind: 'pool', label: 'Top pool on GeckoTerminal', url: `https://www.geckoterminal.com/solana/pools/${dex.topPool.address}` });
+  }
+  return links;
+}
+
+/** The CoinGecko API data each answer was built from. */
+export function builtFrom({ dex = null, catalyst = null, decision = null } = {}) {
+  const used = ['Markets'];
+  if (dex) used.push('On-chain pools and trades');
+  if (catalyst?.timing) used.push('15-min OHLCV');
+  if (catalyst?.checked?.includes('CoinGecko news')) used.push('News');
+  if (catalyst?.checked?.includes('CoinGecko insights')) used.push('Insights');
+  if (catalyst?.checked?.includes('sector moves')) used.push('Categories');
+  if (catalyst?.checked?.includes('exchange volume')) used.push('Exchange tickers');
+  if (catalyst?.checked?.includes('holders and launchpad') || decision?.risk) used.push('Token info and holders');
+  if (decision?.track) used.push('Hourly price history');
+  return used;
+}
+
+const SOLANA_POOL = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 const finiteOrNull = (value) => (Number.isFinite(value) ? value : null);
 
@@ -20,7 +59,7 @@ function dexView(dex) {
   };
 }
 
-export function toTokenView(coin, context, { score = moverScore(coin), dex = null, sparkline = null, catalyst = null } = {}) {
+export function toTokenView(coin, context, { score = moverScore(coin), dex = null, sparkline = null, catalyst = null, decision = null } = {}) {
   return {
     id: coin.id,
     symbol: (coin.symbol ?? '').toUpperCase(),
@@ -41,9 +80,13 @@ export function toTokenView(coin, context, { score = moverScore(coin), dex = nul
     lastUpdated: coin.last_updated,
     explanation: explainMove(coin, context, { dex }),
     catalyst,
+    risk: decision?.risk ?? null,
+    track: decision?.track ?? null,
     dex: dexView(dex),
     sparkline7d: sparkline ?? compactSparkline(coin.sparkline_in_7d?.price),
-    coingeckoUrl: `https://www.coingecko.com/en/coins/${coin.id}`,
+    coingeckoUrl: slug(coin.id) ? `${CG}/coins/${coin.id}` : null,
+    coingeckoLinks: coingeckoLinks(coin, { dex, catalyst }),
+    builtFrom: builtFrom({ dex, catalyst, decision }),
   };
 }
 
@@ -71,9 +114,15 @@ export async function buildMoversReport({ limit = 10, client = coingeckoClient()
   const ranked = rankMovers(markets, { limit });
   const coins = ranked.map(({ coin }) => coin);
   const [dex, sparks] = await Promise.all([dexFor(coins, client), sparklinesFor(coins, client)]);
-  const catalysts = await catalystsFor(coins, dex, client);
+  const [catalysts, decisions] = await Promise.all([catalystsFor(coins, dex, client), decisionsFor(coins, dex, client)]);
   const movers = ranked.map(({ coin, score }) =>
-    toTokenView(coin, context, { score, dex: dex.get(coin.id), sparkline: sparks.get(coin.id), catalyst: catalysts.get(coin.id) }),
+    toTokenView(coin, context, {
+      score,
+      dex: dex.get(coin.id),
+      sparkline: sparks.get(coin.id),
+      catalyst: catalysts.get(coin.id),
+      decision: decisions.get(coin.id),
+    }),
   );
   return { source: SOURCE, tier: client.tier, generatedAt: new Date().toISOString(), context, movers };
 }
@@ -81,10 +130,15 @@ export async function buildMoversReport({ limit = 10, client = coingeckoClient()
 export async function buildTokensReport(ids, context, { client = coingeckoClient() } = {}) {
   const coins = await fetchMarketsByIds(ids, { client, sparkline: true });
   const dex = await dexFor(coins, client);
-  const catalysts = await catalystsFor(coins, dex, client, WATCHLIST_CATALYSTS);
+  const [catalysts, decisions] = await Promise.all([
+    catalystsFor(coins, dex, client, WATCHLIST_CATALYSTS),
+    decisionsFor(coins, dex, client, WATCHLIST_CATALYSTS),
+  ]);
   return {
     source: SOURCE,
     generatedAt: new Date().toISOString(),
-    tokens: coins.map((coin) => toTokenView(coin, context, { dex: dex.get(coin.id), catalyst: catalysts.get(coin.id) })),
+    tokens: coins.map((coin) =>
+      toTokenView(coin, context, { dex: dex.get(coin.id), catalyst: catalysts.get(coin.id), decision: decisions.get(coin.id) }),
+    ),
   };
 }

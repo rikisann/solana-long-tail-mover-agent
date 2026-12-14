@@ -83,9 +83,11 @@ export function takeBudget(ip, calls, now = Date.now()) {
   return true;
 }
 
+/** On Vercel the edge sets x-real-ip; elsewhere forwarded headers are client-controlled, so use the socket. */
 export function clientIp(req) {
-  const forwarded = req.headers['x-forwarded-for'];
-  return (typeof forwarded === 'string' && forwarded.split(',')[0].trim()) || req.socket?.remoteAddress || 'unknown';
+  const real = req.headers['x-real-ip'];
+  if (process.env.VERCEL && typeof real === 'string' && real.trim()) return real.trim();
+  return req.socket?.remoteAddress || 'unknown';
 }
 
 /** Browsers send Sec-Fetch-Site; anything but our own origin is refused. */
