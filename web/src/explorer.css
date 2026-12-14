@@ -518,11 +518,6 @@ button.link:hover {
 }
 
 /* ---------- Evidence ---------- */
-.tv-body .decide {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-}
-
 .tv-body .stats {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -869,19 +864,12 @@ button.link:hover {
     height: 200px;
   }
 
-  .tv-body .decide,
   .tv-body .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .ask-panel {
     width: 100%;
-  }
-}
-
-@media (max-width: 560px) {
-  .tv-body .decide {
-    grid-template-columns: 1fr;
   }
 }
 

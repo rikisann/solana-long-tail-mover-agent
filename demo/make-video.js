@@ -128,12 +128,12 @@ async function record(scenes, voice, data) {
     await sleep(Math.max(0, voice.intro.duration * 1000 - 900));
     await d.demo('hideCard');
   });
-  await d.scene('scan', async () => {
-    await sleep(500);
+  await d.scene('market', async () => {
+    await sleep(300);
     await d.demo('ring', '.mover-panel');
     await d.moveTo(row(data.movers[2]));
-  });
-  await d.scene('market', async () => {
+    await sleep(Math.max(0, voice.market.duration * 1000 - 4200));
+    await d.demo('clearRings');
     await d.demo('ring', '.strip');
   });
   await d.scene('why', async () => {
@@ -158,8 +158,11 @@ async function record(scenes, voice, data) {
     await sleep(Math.max(0, voice.risk.duration * 1000 - 4000));
     await d.demo('unzoom');
   });
-  await d.scene('onchain', async () => {
-    await d.show('.onchain');
+  await d.scene('tape', async () => {
+    await d.show('.tape', { ring: false, block: 'start' });
+    await page.locator('.tape-list').waitFor({ timeout: 20000 }).catch(() => {});
+    await sleep(600);
+    await d.demo('ring', '.tape');
   });
   if (cex) {
     await d.scene('cex', async () => {
@@ -170,8 +173,30 @@ async function record(scenes, voice, data) {
       await d.show('.why', { block: 'start' });
     });
   }
+  await d.scene('radar', async () => {
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    await d.click(page.locator('.tabs button', { hasText: 'Radar' }));
+    await page.locator('.rd-row').first().waitFor({ timeout: 30000 });
+    await sleep(1200);
+    await d.demo('ring', '.radar-meta');
+    await sleep(2500);
+    await d.demo('clearRings');
+    await page.evaluate(() => document.querySelector('.rd-row:has(.rd-flags li.bad), .rd-row:has(.rd-flags)')?.setAttribute('id', 'demo-flagged'));
+    await d.show('#demo-flagged');
+  });
+  await d.scene('ask', async () => {
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    await d.click(page.locator('.ask-bar input'));
+    await page.keyboard.type('is WIF safe?', { delay: 70 });
+    await page.keyboard.press('Enter');
+    await page.locator('.ask-a:not(.loading)').first().waitFor({ timeout: 30000 });
+    await sleep(500);
+    await d.demo('ring', '.ask-a');
+  });
   let signature = null;
   await d.scene('save', async () => {
+    await page.keyboard.press('Escape');
+    await d.click(page.locator('.tabs button', { hasText: 'Movers' }));
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
     await sleep(500);
     await d.click(row(hero));
