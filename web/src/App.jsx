@@ -4,6 +4,7 @@ import CoinGeckoCredit from './components/CoinGeckoCredit.jsx';
 import Header from './components/Header.jsx';
 import MarketStrip from './components/MarketStrip.jsx';
 import MoverList from './components/MoverList.jsx';
+import Radar from './components/Radar.jsx';
 import Skeleton from './components/Skeleton.jsx';
 import TokenCard from './components/TokenCard.jsx';
 import Watchlist from './components/Watchlist.jsx';
@@ -36,9 +37,9 @@ export default function App() {
     reveal();
   };
 
-  const ask = (question) => {
+  const ask = (question, id = null) => {
     setAskOpen(true);
-    if (question) setPending(question);
+    if (question) setPending({ question, id });
   };
 
   const openToken = (token) => {
@@ -92,6 +93,8 @@ export default function App() {
               </div>
             )}
           </>
+        ) : tab === 'radar' ? (
+          <Radar onAsk={ask} />
         ) : (
           <Watchlist watchlist={watchlist} />
         )}

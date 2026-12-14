@@ -4,6 +4,7 @@ import { CLUSTER } from '../lib/solana.js';
 
 const TABS = [
   { id: 'movers', label: 'Movers' },
+  { id: 'radar', label: 'Radar', live: true },
   { id: 'watchlist', label: 'Watchlist' },
 ];
 
@@ -50,8 +51,9 @@ export default function Header({ tab, onTab, watchCount, onAsk }) {
         </div>
       </div>
       <nav className="tabs" aria-label="Views">
-        {TABS.map(({ id, label }) => (
+        {TABS.map(({ id, label, live }) => (
           <button key={id} type="button" className={tab === id ? 'tab active' : 'tab'} onClick={() => onTab(id)}>
+            {live && <span className="live-dot" aria-hidden="true" />}
             {label}
             {id === 'watchlist' && watchCount > 0 && <span className="count">{watchCount}</span>}
           </button>

@@ -900,3 +900,275 @@ button.link:hover {
     animation: none;
   }
 }
+
+/* ---------- Radar ---------- */
+.tab .live-dot {
+  margin-right: 2px;
+}
+
+.radar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.radar-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.radar-head p {
+  margin: 0;
+  max-width: 640px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.radar-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.radar-meta strong {
+  font-size: 34px;
+  font-weight: 650;
+  line-height: 1;
+  color: var(--up);
+}
+
+.radar-meta span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.radar-ago {
+  font-variant-numeric: tabular-nums;
+}
+
+.rd-list {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 14px;
+}
+
+.rd-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  animation: rise 320ms var(--ease-out) both;
+  animation-delay: calc(min(var(--i), 12) * 35ms);
+}
+
+/* A pool that just entered the radar gets a brief ring, then settles. */
+.rd-row.fresh {
+  animation: rise 320ms var(--ease-out) both, ring 1.6s ease-out 320ms;
+}
+
+@keyframes ring {
+  from {
+    box-shadow: 0 0 0 2px rgba(20, 241, 149, 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 2px rgba(20, 241, 149, 0);
+  }
+}
+
+.rd-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rd-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.rd-name strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.rd-name > span {
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rd-phase {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--text-2);
+  background: var(--panel-3);
+}
+
+.rd-phase.starting {
+  color: var(--up);
+  background: rgba(54, 211, 153, 0.12);
+}
+
+.rd-phase.dumping {
+  color: var(--down);
+  background: rgba(255, 99, 120, 0.12);
+}
+
+.rd-phase.cooling {
+  color: var(--warn);
+  background: rgba(247, 185, 85, 0.1);
+}
+
+.rd-move {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.rd-move strong {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rd-move span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.rd-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.rd-stats dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.rd-stats dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rd-flow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rd-flow .flow-track {
+  flex: 1;
+  height: 6px;
+}
+
+.rd-flow > span {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.rd-summary {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.rd-flags {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rd-flags li {
+  font-size: 12.5px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  color: var(--warn);
+  background: rgba(247, 185, 85, 0.08);
+}
+
+.rd-flags li.bad {
+  color: var(--down);
+  background: rgba(255, 99, 120, 0.09);
+}
+
+.rd-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  font-size: 13px;
+}
+
+.rd-actions a {
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rd-actions a:hover {
+  color: var(--text);
+}
+
+.rd-unlisted {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@media (max-width: 560px) {
+  .radar-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .radar-meta {
+    align-items: flex-start;
+  }
+
+  .rd-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd-row,
+  .rd-row.fresh {
+    animation: fade-in 200ms ease both;
+  }
+}

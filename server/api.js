@@ -1,5 +1,6 @@
 import { parseQuestion, resolveToken, resolverDeps } from '../src/ask.js';
 import { coingeckoClient } from '../src/coingecko.js';
+import { loadRadar } from '../src/radar.js';
 import { buildMoversReport, buildTokensReport } from '../src/report.js';
 import { clientIp, handleRpc, takeBudget } from './rpc.js';
 
@@ -14,7 +15,7 @@ const cache = new Map();
 
 function evictExpired(now) {
   for (const [key, entry] of cache) {
-    if (now - entry.at >= CACHE_TTL_MS) cache.delete(key);
+    if (now - entry.at >= entry.ttl) cache.delete(key);
   }
   // Still full: drop the oldest (Map keeps insertion order).
   while (cache.size >= CACHE_MAX_ENTRIES) cache.delete(cache.keys().next().value);
@@ -22,21 +23,24 @@ function evictExpired(now) {
 
 // Caches the in-flight promise so concurrent requests share one CoinGecko call;
 // failures are dropped so the next request retries.
-export function cached(key, load) {
+export function cached(key, load, ttl = CACHE_TTL_MS) {
   const now = Date.now();
   const hit = cache.get(key);
-  if (hit && now - hit.at < CACHE_TTL_MS) return hit.value;
+  if (hit && now - hit.at < hit.ttl) return hit.value;
   cache.delete(key);
   evictExpired(now);
   const value = load().catch((error) => {
     if (cache.get(key)?.value === value) cache.delete(key);
     throw error;
   });
-  cache.set(key, { at: now, value });
+  cache.set(key, { at: now, ttl, value });
   return value;
 }
 
 const getMovers = () => cached('movers', () => buildMoversReport());
+// Shared by every viewer: 2 CoinGecko calls per 20s however many people watch.
+const RADAR_TTL_MS = 20_000;
+const getRadar = () => cached('radar', () => loadRadar(), RADAR_TTL_MS);
 
 export function parseIds(raw) {
   if (typeof raw !== 'string' || raw.trim() === '') return { error: 'ids is required' };
@@ -84,6 +88,8 @@ export async function handleApi(req, res) {
   try {
     if (url.pathname === '/api/movers') {
       send(res, 200, await getMovers());
+    } else if (url.pathname === '/api/radar') {
+      send(res, 200, await getRadar());
     } else if (url.pathname === '/api/tokens') {
       const { ids, error } = parseIds(url.searchParams.get('ids'));
       if (error) send(res, 400, { error });

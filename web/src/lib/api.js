@@ -11,3 +11,5 @@ export const fetchTokens = (ids) => getJson(`/api/tokens?ids=${encodeURIComponen
 
 export const askAgent = (question, id = null) =>
   getJson(`/api/ask?q=${encodeURIComponent(question)}${id ? `&id=${encodeURIComponent(id)}` : ''}`);
+
+export const fetchRadar = () => getJson('/api/radar');

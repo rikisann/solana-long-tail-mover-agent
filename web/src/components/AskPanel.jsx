@@ -87,7 +87,7 @@ export default function AskPanel({ open, onClose, onOpenToken, pending, onPendin
 
   useEffect(() => {
     if (pending) {
-      ask(pending);
+      ask(pending.question, pending.id);
       onPendingDone();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
