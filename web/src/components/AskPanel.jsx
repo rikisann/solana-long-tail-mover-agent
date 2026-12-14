@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { answerFor } from '../../../src/answer.js';
 import { formatPrice } from '../../../src/format.js';
 import { askAgent } from '../lib/api.js';
@@ -111,7 +112,9 @@ export default function AskPanel({ open, onClose, onOpenToken, pending, onPendin
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  return (
+  // Portalled to <body>: a transformed ancestor would otherwise become the panel's containing
+  // block, and the closed (off-screen) panel would widen the page.
+  return createPortal(
     <aside className={open ? 'ask-panel open' : 'ask-panel'} aria-label="Ask the agent" inert={!open}>
       <header className="ask-head">
         <div>
@@ -167,6 +170,7 @@ export default function AskPanel({ open, onClose, onOpenToken, pending, onPendin
         </button>
       </form>
       <p className="ask-note">Answers come from CoinGecko market data, not a language model. Not financial advice.</p>
-    </aside>
+    </aside>,
+    document.body,
   );
 }

@@ -103,6 +103,21 @@ function makeDirector(page, voice, timeline) {
   };
 }
 
+// Every past save must be verified on a cold read, and devnet rate-limits that. Verify them in a
+// side tab first: the verified-signature cache is shared through localStorage, so on camera only
+// the new save needs checking. The wallet is then forgotten so the save scene connects on screen.
+async function warmWatchlist(context) {
+  const warm = await context.newPage();
+  await warm.goto(APP, { waitUntil: 'networkidle' });
+  await warm.locator('.wallet-adapter-button-trigger').click();
+  await warm.locator('.wallet-adapter-modal-list button', { hasText: 'Demo Wallet' }).click();
+  await warm.locator('.tabs button', { hasText: 'Watchlist' }).click();
+  const ready = await warm.locator('.watch-grid .card').first().waitFor({ timeout: 240000 }).then(() => true, () => false);
+  console.log(ready ? 'Watchlist cache warmed' : 'Watchlist warm-up timed out');
+  await warm.evaluate(() => localStorage.removeItem('walletName'));
+  await warm.close();
+}
+
 async function record(scenes, voice, data) {
   const { hero, cex } = pickTokens(data);
   const keypair = loadTestKeypair(join(ROOT, '.keys/devnet-test.json'));
@@ -111,6 +126,7 @@ async function record(scenes, voice, data) {
   await context.addInitScript(overlayScript);
   await context.addInitScript(testWalletScript(keypair, { name: 'Demo Wallet' }));
   await context.route('**/api/movers', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) }));
+  await warmWatchlist(context);
   const page = await context.newPage();
   await page.goto(APP, { waitUntil: 'networkidle' });
   await page.locator('.mover-list button').first().waitFor();
