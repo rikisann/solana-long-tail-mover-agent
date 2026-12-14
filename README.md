@@ -22,7 +22,11 @@ Built for the Solana Long Tail hackathon (Superteam × CoinGecko API), AI Agents
    - whether the activity is recent (last 6 hours)
    - whether DEX liquidity is thin next to the volume
 4. **Signed watchlist save.** Connect any Wallet Standard wallet (Phantom, Solflare, Backpack…) and save a token. The app builds a transaction with one SPL Memo instruction, `longtail:watch:v1:<coingecko-id>`, with your wallet as a required signer. You sign it and it confirms on Solana.
-5. **Watchlist view.** The app reads your wallet's signatures (`getSignaturesForAddress`), keeps only watch memos in transactions the wallet signed itself (so nobody can push tokens into your list), and shows each saved token with live CoinGecko data, its explanation and a link to the save transaction.
+5. **Why it moved (catalyst engine).** For each mover the agent links every piece of evidence onto one timeline and says how sure it is (`src/catalyst/`):
+   - **When:** the sharpest 15–60 min leg of the move and its volume spike, from 15-min on-chain OHLCV.
+   - **Candidate causes:** CoinGecko news and insights (kept only if the headline names the token and points the same way as the move), a fresh pool or pump.fun graduation, a sector-wide move (only when the token is a small part of its sector), and the exchanges carrying the volume.
+   - **Linking:** a story posted before the leg can be a cause; one posted after is shown as coverage, never as the cause. The verdict is rated *Strong evidence*, *Possible cause* or *No published catalyst*, and the timeline links every source.
+6. **Watchlist view.** The app reads your wallet's signatures (`getSignaturesForAddress`), keeps only watch memos in transactions the wallet signed itself (so nobody can push tokens into your list), and shows each saved token with live CoinGecko data, its explanation and a link to the save transaction.
 
 ## Run it
 
@@ -48,17 +52,22 @@ CoinGecko endpoints used:
 | `/coins/markets?category=solana-ecosystem` (1h, 24h, 7d changes) | Scanning up to 1,000 Solana tokens, ranking, explanations |
 | `/coins/markets?ids=…&sparkline=true` | 7-day sparklines for the movers and the watchlist |
 | `/coins/list?include_platform=true` | Mapping CoinGecko ids to Solana mint addresses (cached 6 h) |
-| `/onchain/networks/solana/tokens/{mint}/pools` | DEX buys/sells, top pool, liquidity (Pro key) |
+| `/onchain/networks/solana/tokens/{mint}/pools` | DEX buys/sells, top pool, liquidity, pool creation (Pro key) |
+| `/onchain/networks/solana/tokens/{mint}/ohlcv/minute?aggregate=15` | When the move happened and its volume spike |
+| `/onchain/networks/solana/tokens/{mint}/info` | Holder concentration, launchpad graduation |
+| `/news?coin_id=`, `/insights?coin_id=` | Candidate catalysts |
+| `/coins/{id}`, `/coins/categories` | Sector move |
+| `/coins/{id}/tickers` | Exchanges carrying off-chain volume |
 
 ### Solana cluster
 
 Saves go to **Solana mainnet** by default; a save costs the network fee, about 0.000005 SOL. Public mainnet RPC refuses browser requests, so the app talks to its own `/api/rpc` relay, which forwards only the six calls the app needs (`getLatestBlockhash`, `getBlockHeight`, `getSignatureStatuses`, `getSignaturesForAddress`, `getTransaction`, `sendTransaction`) to `SOLANA_RPC_URL` (default: the public mainnet endpoint). Set `SOLANA_RPC_URL` to a provider URL (e.g. Helius) for higher rate limits; it stays server-side. For a free test run, set `VITE_SOLANA_CLUSTER=devnet`, get devnet SOL at https://faucet.solana.com, and switch your wallet to devnet.
 
-## CoinGecko usage
+## How Coingecko API is used
 
-Token markets, 1h/24h/7d price-change and volume data from the CoinGecko API drive the mover ranking and every explanation the agent generates. CoinGecko's on-chain DEX data adds who traded each move: buys vs sells, the leading pool, and liquidity. CoinGecko is credited wherever its data appears.
+Token markets, 1h/24h/7d price-change and volume data from the CoinGecko API drive the mover ranking and every explanation the agent generates. CoinGecko's on-chain DEX data adds who traded each move: buys vs sells, the leading pool, and liquidity. The catalyst engine adds CoinGecko news (`/news`), insights (`/insights`), 15-min OHLCV, token info (holders, launchpad graduation), categories and exchange tickers to explain *why* each move happened. Data by CoinGecko API is credited wherever it appears.
 
-## Solana usage
+## How Solana is used
 
 Users connect a Solana wallet and save a token to their watchlist by signing a memo transaction. The watchlist is read back from the wallet's on-chain transaction history: a real on-chain action, not a local bookmark.
 
@@ -73,4 +82,4 @@ scripts/        devnet smoke test
 test/           node:test unit tests
 ```
 
-Market data powered by [CoinGecko](https://www.coingecko.com). Not financial advice.
+Data by [CoinGecko API](https://www.coingecko.com/en/api). Not financial advice.

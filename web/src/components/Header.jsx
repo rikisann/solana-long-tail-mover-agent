@@ -23,7 +23,7 @@ export default function Header({ tab, onTab, watchCount }) {
         </span>
         <div>
           <h1>Why did it move?</h1>
-          <p>Solana token mover agent · powered by CoinGecko</p>
+          <p>Solana token mover agent · Data by CoinGecko API</p>
         </div>
       </div>
       <nav className="tabs" aria-label="Views">

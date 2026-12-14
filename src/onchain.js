@@ -74,13 +74,22 @@ export function summarizeDex(poolsResponse, address) {
 
   // Missing volume fields must not read as "zero DEX volume".
   const volumeKnown = pools.every(({ attributes: a }) => Number.isFinite(Number(a.volume_usd?.h24)));
-  const top = [...pools].sort((x, y) => num(y.attributes.volume_usd?.h24) - num(x.attributes.volume_usd?.h24))[0];
+  const byVolume = [...pools].sort((x, y) => num(y.attributes.volume_usd?.h24) - num(x.attributes.volume_usd?.h24));
+  const top = byVolume[0];
   const topVolume = num(top.attributes.volume_usd?.h24);
+  const share = (pool) => (volumeKnown && totals.volume24h > 0 ? num(pool.attributes.volume_usd?.h24) / totals.volume24h : null);
   return {
     ...totals,
     volume24h: volumeKnown ? totals.volume24h : null,
     volume6h: volumeKnown ? totals.volume6h : null,
     poolCount: pools.length,
+    // Used by the catalyst linker to spot fresh pools; not sent to the browser.
+    pools: byVolume.slice(0, 5).map((pool) => ({
+      name: pool.attributes.name,
+      dex: dexName(pool.relationships?.dex?.data?.id),
+      createdAt: pool.attributes.pool_created_at ?? null,
+      volumeShare: share(pool),
+    })),
     topPool: {
       name: top.attributes.name,
       dex: dexName(top.relationships?.dex?.data?.id),

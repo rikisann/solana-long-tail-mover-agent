@@ -5,6 +5,7 @@ import OnchainPanel from './OnchainPanel.jsx';
 import SaveButton from './SaveButton.jsx';
 import Sparkline from './Sparkline.jsx';
 import TokenIcon from './TokenIcon.jsx';
+import WhyPanel from './WhyPanel.jsx';
 
 function RangeBar({ token }) {
   if (token.rangePosition === null) return null;
@@ -64,11 +65,11 @@ function PriceHeader({ token, rank, compact }) {
   );
 }
 
-function AgentBrief({ explanation, compact }) {
+function AgentBrief({ explanation, compact, secondary }) {
   return (
-    <section className="agent" aria-label="Agent explanation">
+    <section className={secondary ? 'agent what' : 'agent'} aria-label="What happened">
       <span className="agent-label">
-        <span className="agent-dot" aria-hidden="true" /> Why it moved
+        {!secondary && <span className="agent-dot" aria-hidden="true" />} What happened
       </span>
       <p className="agent-title">{explanation.title}</p>
       <p className="brief">{explanation.brief}</p>
@@ -96,7 +97,8 @@ export default function TokenCard({ token, rank, saved, onSaved, compact = false
           <span className="chart-label">7 days</span>
         </div>
       )}
-      <AgentBrief explanation={token.explanation} compact={compact} />
+      <WhyPanel catalyst={token.catalyst} compact={compact} />
+      <AgentBrief explanation={token.explanation} compact={compact} secondary={Boolean(token.catalyst)} />
       {!compact && <OnchainPanel token={token} />}
       {!compact && <Stats token={token} />}
       {!compact && <RangeBar token={token} />}

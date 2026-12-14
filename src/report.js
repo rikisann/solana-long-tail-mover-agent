@@ -1,6 +1,7 @@
 import { coingeckoClient } from './coingecko.js';
 import { explainMove, rangePosition, turnoverRatio } from './explain.js';
 import { compactSparkline, fetchMarketsByIds, fetchSolanaMarkets, marketContext, moverScore, rankMovers } from './movers.js';
+import { catalystsFor } from './catalyst/fetch.js';
 import { fetchDexActivityMany } from './onchain.js';
 
 export const SOURCE = { name: 'CoinGecko', url: 'https://www.coingecko.com' };
@@ -16,7 +17,7 @@ function dexView(dex) {
   };
 }
 
-export function toTokenView(coin, context, { score = moverScore(coin), dex = null, sparkline = null } = {}) {
+export function toTokenView(coin, context, { score = moverScore(coin), dex = null, sparkline = null, catalyst = null } = {}) {
   return {
     id: coin.id,
     symbol: (coin.symbol ?? '').toUpperCase(),
@@ -36,6 +37,7 @@ export function toTokenView(coin, context, { score = moverScore(coin), dex = nul
     score: Number.isFinite(score) ? Number(score.toFixed(2)) : null,
     lastUpdated: coin.last_updated,
     explanation: explainMove(coin, context, { dex }),
+    catalyst,
     dex: dexView(dex),
     sparkline7d: sparkline ?? compactSparkline(coin.sparkline_in_7d?.price),
     coingeckoUrl: `https://www.coingecko.com/en/coins/${coin.id}`,
@@ -66,8 +68,9 @@ export async function buildMoversReport({ limit = 10, client = coingeckoClient()
   const ranked = rankMovers(markets, { limit });
   const coins = ranked.map(({ coin }) => coin);
   const [dex, sparks] = await Promise.all([dexFor(coins, client), sparklinesFor(coins, client)]);
+  const catalysts = await catalystsFor(coins, dex, client);
   const movers = ranked.map(({ coin, score }) =>
-    toTokenView(coin, context, { score, dex: dex.get(coin.id), sparkline: sparks.get(coin.id) }),
+    toTokenView(coin, context, { score, dex: dex.get(coin.id), sparkline: sparks.get(coin.id), catalyst: catalysts.get(coin.id) }),
   );
   return { source: SOURCE, tier: client.tier, generatedAt: new Date().toISOString(), context, movers };
 }
@@ -75,9 +78,10 @@ export async function buildMoversReport({ limit = 10, client = coingeckoClient()
 export async function buildTokensReport(ids, context, { client = coingeckoClient() } = {}) {
   const coins = await fetchMarketsByIds(ids, { client, sparkline: true });
   const dex = await dexFor(coins, client);
+  const catalysts = await catalystsFor(coins, dex, client);
   return {
     source: SOURCE,
     generatedAt: new Date().toISOString(),
-    tokens: coins.map((coin) => toTokenView(coin, context, { dex: dex.get(coin.id) })),
+    tokens: coins.map((coin) => toTokenView(coin, context, { dex: dex.get(coin.id), catalyst: catalysts.get(coin.id) })),
   };
 }
