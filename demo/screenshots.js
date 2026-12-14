@@ -29,10 +29,14 @@ for (let i = 0; i < (await rows.count()); i += 1) {
   }
 }
 
-// 4. On-chain evidence panel.
+// 4. What usually happened next + what can hurt you, for the top mover.
 await rows.first().click();
 await page.waitForTimeout(250);
-await page.locator('.onchain').screenshot({ path: `${OUT}4-onchain-evidence.png` });
+await page.locator('.decide').screenshot({ path: `${OUT}4-next-and-risk.png` });
+
+// 5. Verify on CoinGecko + on-chain evidence.
+await page.locator('.onchain').screenshot({ path: `${OUT}5-onchain-evidence.png` });
+await page.locator('.verify').screenshot({ path: `${OUT}6-verify-on-coingecko.png` });
 
 await browser.close();
 console.log(`Screenshots written to ${OUT}`);

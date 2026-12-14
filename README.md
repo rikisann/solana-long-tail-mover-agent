@@ -9,8 +9,10 @@ Built for the Solana Long Tail hackathon (Superteam × CoinGecko API), AI Agents
 | Movers and the agent's verdict | Why it moved: evidence and confidence |
 |---|---|
 | ![Mover list](docs/screenshots/1-movers.png) | ![Why it moved panel](docs/screenshots/2-why-it-moved.png) |
-| **A move driven by centralized exchanges** | **On-chain DEX evidence** |
-| ![CEX-driven move](docs/screenshots/3-cex-driven-move.png) | ![On-chain evidence](docs/screenshots/4-onchain-evidence.png) |
+| **What usually happened next · What can hurt you here** | **A move driven by centralized exchanges** |
+| ![Track record and risk card](docs/screenshots/4-next-and-risk.png) | ![CEX-driven move](docs/screenshots/3-cex-driven-move.png) |
+| **On-chain DEX evidence** | **Verify on CoinGecko** |
+| ![On-chain evidence](docs/screenshots/5-onchain-evidence.png) | ![Verify on CoinGecko links](docs/screenshots/6-verify-on-coingecko.png) |
 
 ## What it does
 
