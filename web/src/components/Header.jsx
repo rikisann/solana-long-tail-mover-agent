@@ -11,13 +11,19 @@ export default function Header({ tab, onTab, watchCount }) {
     <header className="header">
       <div className="brand">
         <span className="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="28" height="28">
-            <path d="M6 22l7-7 4 4 9-10" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <svg viewBox="0 0 32 32" width="26" height="26">
+            <defs>
+              <linearGradient id="brand-grad" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stopColor="#9945ff" />
+                <stop offset="100%" stopColor="#19fb9b" />
+              </linearGradient>
+            </defs>
+            <path d="M6 22l7-7 4 4 9-10" stroke="url(#brand-grad)" strokeWidth="3.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </span>
         <div>
           <h1>Why did it move?</h1>
-          <p>Solana token mover agent</p>
+          <p>Solana token mover agent · powered by CoinGecko</p>
         </div>
       </div>
       <nav className="tabs" aria-label="Views">

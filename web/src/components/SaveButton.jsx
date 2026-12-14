@@ -1,6 +1,6 @@
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { explorerTxUrl, saveToWatchlist } from '../lib/solana.js';
 import { MEMO_PREFIX } from '../lib/memo.js';
 
@@ -23,9 +23,12 @@ function friendlyError(error) {
 
 export default function SaveButton({ token, saved, onSaved }) {
   const { connection } = useConnection();
-  const { publicKey, sendTransaction } = useWallet();
-  const { setVisible } = useWalletModal();
+  const { publicKey, sendTransaction, wallet, connecting } = useWallet();
+  const { visible, setVisible } = useWalletModal();
   const [status, setStatus] = useState('idle');
+  // Clicking save while disconnected opens the wallet picker, then continues the save once connected.
+  const [pendingSave, setPendingSave] = useState(false);
+  const saveRef = useRef(null);
   const [result, setResult] = useState({ tokenId: null, signature: null, error: null });
 
   const own = result.tokenId === token.id ? result : { signature: null, error: null };
@@ -33,6 +36,7 @@ export default function SaveButton({ token, saved, onSaved }) {
 
   async function save() {
     if (!publicKey) {
+      setPendingSave(true);
       setVisible(true);
       return;
     }
@@ -57,6 +61,23 @@ export default function SaveButton({ token, saved, onSaved }) {
       setStatus('idle');
     }
   }
+
+  saveRef.current = save;
+
+  useEffect(() => {
+    if (!pendingSave) return;
+    if (publicKey) {
+      setPendingSave(false);
+      saveRef.current();
+    } else if (!visible && !wallet && !connecting) {
+      setPendingSave(false); // picker closed without choosing a wallet
+    }
+  }, [pendingSave, publicKey, visible, wallet, connecting]);
+
+  // A pending save belongs to the token it was clicked on.
+  useEffect(() => {
+    setPendingSave(false);
+  }, [token.id]);
 
   return (
     <div className="save">

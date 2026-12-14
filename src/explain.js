@@ -1,9 +1,28 @@
+import { explainOnchain, momentumSentence } from './explain-flow.js';
 import { formatPct, formatPrice, formatUsd } from './format.js';
 
 // Every sentence here is derived from the CoinGecko market data passed in.
 // No news, no social claims: nothing the numbers cannot support.
 
 const TOKEN_SPECIFIC_GAP_PCT = 5;
+const BIG_MOVE_PCT = 20;
+const FLAT_MARKET_PCT = 2;
+
+const baselineOf = ({ solChange24h = null, medianChange24h = null } = {}) => medianChange24h ?? solChange24h;
+
+/** One plain sentence, e.g. "ETCHY jumped 47% while the market stayed flat". */
+export function moveTitle(coin, context = {}) {
+  const change = coin.price_change_percentage_24h;
+  const big = Math.abs(change) >= BIG_MOVE_PCT;
+  const verb = change >= 0 ? (big ? 'jumped' : 'rose') : big ? 'plunged' : 'fell';
+  const subject = `${(coin.symbol ?? '').toUpperCase()} ${verb} ${Math.abs(change).toFixed(Math.abs(change) < 10 ? 1 : 0)}%`;
+  const baseline = baselineOf(context);
+  if (baseline === null) return `${subject} in 24 hours`;
+  if (Math.abs(change - baseline) < TOKEN_SPECIFIC_GAP_PCT) return `${subject}, in step with the market`;
+  if (Math.abs(baseline) < FLAT_MARKET_PCT) return `${subject} while the market stayed flat`;
+  if ((baseline >= 0) !== (change >= 0)) return `${subject} against the market`;
+  return change > baseline ? `${subject}, well ahead of the market` : `${subject}, well behind the market`;
+}
 const NEAR_ATH_PCT = -20;
 
 function relativeSentence(coin, { solChange24h = null, medianChange24h = null } = {}) {
@@ -15,7 +34,7 @@ function relativeSentence(coin, { solChange24h = null, medianChange24h = null } 
   ].filter(Boolean);
   if (benchmarks.length === 0) return `${opening}.`;
 
-  const baseline = medianChange24h ?? solChange24h;
+  const baseline = baselineOf({ solChange24h, medianChange24h });
   const tokenSpecific = Math.abs(change - baseline) >= TOKEN_SPECIFIC_GAP_PCT;
   const verdict = tokenSpecific
     ? 'so this looks token-specific rather than market-wide'
@@ -87,11 +106,28 @@ function watchPoints(coin, now) {
   return points;
 }
 
-export function explainMove(coin, context = {}, now = Date.now()) {
+/**
+ * @param coin   CoinGecko /coins/markets row (with 1h/7d changes when available)
+ * @param context market backdrop from marketContext()
+ * @param options.dex  summarizeDex() result, or null without on-chain data
+ */
+export function explainMove(coin, context = {}, { now = Date.now(), dex = null } = {}) {
   const symbol = (coin.symbol ?? '').toUpperCase();
+  if (!Number.isFinite(coin.price_change_percentage_24h)) {
+    return {
+      title: `${symbol}: no 24h price data yet`,
+      headline: `${symbol} has no 24h price change on CoinGecko right now`,
+      brief: 'CoinGecko has no 24-hour price change for this token at the moment, so there is no move to explain yet.',
+      onchain: null,
+      watch: [],
+    };
+  }
+  const timing = momentumSentence(coin) || rangeSentence(coin);
   return {
+    title: moveTitle(coin, context),
     headline: `${symbol} ${formatPct(coin.price_change_percentage_24h)} in 24h on ${formatUsd(coin.total_volume)} volume`,
-    brief: [relativeSentence(coin, context), volumeSentence(coin), rangeSentence(coin)].filter(Boolean).join(' '),
+    brief: [relativeSentence(coin, context), volumeSentence(coin), timing].filter(Boolean).join(' '),
+    onchain: explainOnchain(coin, dex),
     watch: watchPoints(coin, now),
   };
 }

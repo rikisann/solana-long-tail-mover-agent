@@ -22,6 +22,21 @@ export default defineConfig({
   root: 'web',
   envDir: '..',
   plugins: [react(), apiPlugin],
-  build: { outDir: '../dist', emptyOutDir: true },
+  build: {
+    outDir: '../dist',
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // Separate long-lived vendor chunks so app updates don't re-download them.
+        manualChunks: (id) => {
+          if (!id.includes('node_modules')) return undefined;
+          if (/@solana|@wallet-standard|bn\.js|bs58|borsh|buffer|rpc-websockets|superstruct|jayson/.test(id)) return 'solana';
+          if (/react|scheduler/.test(id)) return 'react';
+          return 'vendor';
+        },
+      },
+    },
+    chunkSizeWarningLimit: 600,
+  },
   server: { port: 5173 },
 });

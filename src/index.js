@@ -9,6 +9,7 @@ function printCard(token, index) {
   console.log(`\n#${index + 1}  ${token.name} (${token.symbol})  ${formatPrice(token.price)}  ${formatPct(token.change24h)}  score ${token.score}`);
   console.log(`    ${token.explanation.headline}`);
   console.log(`    ${token.explanation.brief}`);
+  for (const line of token.explanation.onchain ?? []) console.log(`    ⛓ ${line}`);
   for (const point of token.explanation.watch) console.log(`    · ${point}`);
 }
 

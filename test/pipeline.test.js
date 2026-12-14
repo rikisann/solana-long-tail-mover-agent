@@ -76,11 +76,11 @@ test('explainMove separates token-specific moves from market moves', () => {
 test('explainMove reads turnover, range position and new highs', () => {
   const now = Date.parse('2026-12-13T12:00:00Z');
   const fresh = coin({ current_price: 1.04, total_volume: 40_000_000, ath_date: '2026-12-13T02:00:00Z' });
-  const { brief, watch } = explainMove(fresh, {}, now);
+  const { brief, watch } = explainMove(fresh, {}, { now });
   assert.match(brief, /80% of its \$50\.0M market cap: unusually heavy turnover/);
   assert.ok(watch.some((point) => /new all-time high/.test(point)));
   const nearOldHigh = coin({ high_24h: 3.99, ath_change_percentage: -5, ath_date: '2025-01-01T00:00:00Z' });
-  const old = explainMove(nearOldHigh, {}, now);
+  const old = explainMove(nearOldHigh, {}, { now });
   assert.ok(!old.watch.some((point) => /new all-time high/.test(point)));
   assert.ok(old.watch.some((point) => /5% below its all-time high/.test(point)));
   const thin = explainMove(coin({ price_change_percentage_24h: -9, total_volume: 1_000_000, current_price: 0.91 }), {});

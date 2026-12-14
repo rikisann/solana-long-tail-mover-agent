@@ -6,3 +6,4 @@ dist/
 data/movers.json
 .DS_Store
 .claude/settings.local.json
+.keys/
