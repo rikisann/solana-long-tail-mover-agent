@@ -1,11 +1,11 @@
 import { parseQuestion, resolveToken, resolverDeps } from '../src/ask.js';
 import { coingeckoClient } from '../src/coingecko.js';
-import { KolError, fetchKols } from '../src/kol.js';
 import { SOLANA_ADDRESS, solanaAddresses } from '../src/onchain.js';
 import { loadRadar } from '../src/radar.js';
 import { buildMoversReport, buildTokensReport } from '../src/report.js';
 import { buildTape, fetchTopTraders, fetchTrades } from '../src/tape.js';
 import { cached, userCached } from './cache.js';
+import { KolError, getKols as loadKols, rosterForTape } from './kols.js';
 import { clientIp, handleRpc, takeBudget } from './rpc.js';
 
 const MAX_IDS = 50;
@@ -26,21 +26,23 @@ const TRADES_TTL_MS = 10_000;
 const TRADERS_TTL_MS = 5 * 60_000;
 const TAPE_REQUEST_COST = 5; // ~48 tape refreshes a minute per IP; the CDN absorbs repeats
 async function getTape(mint) {
-  const [trades, traders] = await Promise.all([
+  const [trades, traders, kols] = await Promise.all([
     userCached(`trades:${mint}`, () => fetchTrades(mint), TRADES_TTL_MS),
     // Smart-money marks are optional: on an upstream error the tape still loads, and the next poll retries.
     userCached(`traders:${mint}`, () => fetchTopTraders(mint), TRADERS_TTL_MS).catch((error) => {
       console.error(`[api] top traders ${mint}: ${error.message}`);
       return null;
     }),
+    // KOL marks come from the daily roster: no per-token KOL calls.
+    rosterForTape(),
   ]);
-  return { mint, generatedAt: new Date().toISOString(), ...buildTape(trades, traders, mint) };
+  return { mint, generatedAt: new Date().toISOString(), ...buildTape(trades, traders, mint, Date.now(), kols) };
 }
 
 // KOL wallets on a token (MadeOnSol, 200 calls a day): cached 30 min here and at the edge.
 const KOLS_TTL_MS = 30 * 60_000;
 const KOLS_REQUEST_COST = 10; // 24 token pages a minute per IP
-const getKols = (mint) => userCached(`kols:${mint}`, () => fetchKols(mint), KOLS_TTL_MS);
+const getKols = (mint) => userCached(`kols:${mint}`, () => loadKols(mint), KOLS_TTL_MS);
 
 // Mints of CoinGecko-listed Solana tokens, rebuilt only when the address book refreshes.
 const mintSets = new WeakMap();

@@ -67,9 +67,33 @@ function headlineOf(window, smartTrade) {
 }
 
 /** Latest trades with smart-money and big-trade marks, plus a 5-minute flow summary. Pure. */
-export function buildTape(tradesResponse, tradersResponse, mint, now = Date.now()) {
+/** "Tracked KOLs in the last 5 min: @a bought $1.2K, @b sold $800." Null when none traded. */
+function kolLineOf(recent, minutes) {
+  const byKol = new Map();
+  for (const trade of recent.filter((t) => t.kol)) {
+    const key = `${trade.kol.label}|${trade.side}`;
+    byKol.set(key, { label: trade.kol.label, side: trade.side, usd: (byKol.get(key)?.usd ?? 0) + trade.usd });
+  }
+  if (byKol.size === 0) return null;
+  const parts = [...byKol.values()]
+    .sort((a, b) => b.usd - a.usd)
+    .slice(0, 3)
+    .map((entry) => `${entry.label} ${entry.side === 'buy' ? 'bought' : 'sold'} ${formatUsd(entry.usd)}`);
+  return `Tracked KOLs in the last ${minutes} min: ${parts.join(', ')}.`;
+}
+
+/** Roster entry → the short label shown on the tape. */
+const kolMark = (known) => (known ? { label: known.handle ? `@${known.handle}` : known.name ?? 'KOL', name: known.name ?? null } : null);
+
+/**
+ * @param {Map<string, {name: string|null, handle: string|null}>|null} kols tracked KOL roster, if available
+ */
+export function buildTape(tradesResponse, tradersResponse, mint, now = Date.now(), kols = null) {
   const smart = smartWallets(tradersResponse);
-  const all = (tradesResponse?.data ?? []).map((raw) => tradeView(raw, mint)).filter(Boolean);
+  const all = (tradesResponse?.data ?? [])
+    .map((raw) => tradeView(raw, mint))
+    .filter(Boolean)
+    .map((trade) => ({ ...trade, kol: kolMark(kols?.get(trade.wallet)) }));
   const typical = median(all.map((trade) => trade.usd));
   const bigAt = Math.max(BIG_TRADE_MIN_USD, typical * BIG_TRADE_MEDIAN_MULTIPLE);
   const trades = all
@@ -109,6 +133,8 @@ export function buildTape(tradesResponse, tradersResponse, mint, now = Date.now(
     smartFlow,
     smartTracked: smart.size > 0,
     warning,
+    kolTracked: Boolean(kols),
+    kolLine: kolLineOf(recent, minutes),
     headline: headlineOf(window, smartTrade),
   };
 }

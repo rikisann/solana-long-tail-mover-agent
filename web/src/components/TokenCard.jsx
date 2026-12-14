@@ -1,7 +1,7 @@
 import { causeLabel } from '../../../src/answer.js';
 import { formatPct, formatPrice, formatUsd } from '../../../src/format.js';
 import ChangePill from './ChangePill.jsx';
-import KolPanel, { kolLabels, useKols } from './KolPanel.jsx';
+import KolPanel from './KolPanel.jsx';
 import CoinGeckoCredit from './CoinGeckoCredit.jsx';
 import CoinGeckoLinks from './CoinGeckoLinks.jsx';
 import LiveTape from './LiveTape.jsx';
@@ -139,13 +139,12 @@ function CompactCard({ token, footer }) {
 /** Live trades and the KOL wallets on this token, sharing one KOL lookup. */
 function TradesAndKols({ token }) {
   const mint = token.dex?.address;
-  const kols = useKols(mint);
   if (!mint) return null;
   const legStart = token.catalyst?.timeline?.find((entry) => entry.type === 'move')?.at ?? null;
   return (
     <>
-      <LiveTape mint={mint} kols={kols.kols ? kolLabels(kols.kols) : null} />
-      <KolPanel state={kols} legStart={legStart} symbol={token.symbol} />
+      <LiveTape mint={mint} />
+      <KolPanel mint={mint} legStart={legStart} symbol={token.symbol} />
     </>
   );
 }

@@ -62,7 +62,7 @@ CoinGecko data drives every part of the product (Analyst plan, key kept server-s
 - **CoinGecko data drives it:** 15+ endpoints, from 4 months of history down to trades from the last 10 seconds, and every claim links back to CoinGecko to verify.
 - **Reliable, grounded agent (AI track):** it never invents a cause. It says "no published catalyst" or "no clear tendency" when the data says so, and the methodology is published (`scripts/audit-outcomes.js` checks stability).
 - **Solana integration:** signed mainnet memo watchlist, Jupiter routes, Solana DEX data.
-- **Execution:** live on Vercel with edge caching (one CoinGecko call serves every viewer), 88 unit tests, reviewed for security (the key never reaches the browser; the RPC relay is allowlisted and memo-only).
+- **Execution:** live on Vercel with edge caching (one CoinGecko call serves every viewer), 95 unit tests, reviewed for security (the key never reaches the browser; the RPC relay is allowlisted and memo-only).
 
 ## Before you submit (checklist)
 

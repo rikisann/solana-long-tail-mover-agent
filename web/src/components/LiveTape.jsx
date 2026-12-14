@@ -58,7 +58,7 @@ function useNow() {
 }
 
 /** Live on-chain trades of a token, with its most profitable wallets marked. */
-export default function LiveTape({ mint, compact = false, kols = null }) {
+export default function LiveTape({ mint, compact = false }) {
   const { tape, error, fresh } = useTape(mint);
   const now = useNow();
   const { window: w, smartFlow } = tape ?? {};
@@ -80,6 +80,7 @@ export default function LiveTape({ mint, compact = false, kols = null }) {
         <>
           <p className="tape-headline">{tape.headline}</p>
           {tape.warning && <p className="tape-warning">{tape.warning}</p>}
+          {tape.kolLine && <p className="tape-kols">{tape.kolLine}</p>}
           <dl className="tape-sums">
             <div>
               <dt>Bought, {w.minutes} min</dt>
@@ -116,9 +117,9 @@ export default function LiveTape({ mint, compact = false, kols = null }) {
                   <span className="tape-usd">{usd(trade.usd)}</span>
                   <span className="tape-price">{formatPrice(trade.price)}</span>
                   <span className="tape-wallet">
-                    {kols?.has(trade.wallet) && (
-                      <b className="kol" title="Tracked KOL wallet (MadeOnSol)">
-                        {kols.get(trade.wallet)}
+                    {trade.kol && (
+                      <b className="kol" title={`Tracked KOL wallet${trade.kol.name ? `: ${trade.kol.name}` : ''} (MadeOnSol)`}>
+                        {trade.kol.label}
                       </b>
                     )}
                     {trade.smart && <b title={`Realized profit ${formatUsd(trade.smart.pnl)} on this token`}>#{trade.smart.rank} PnL</b>}
