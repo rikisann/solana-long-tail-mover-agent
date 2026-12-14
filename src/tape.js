@@ -24,7 +24,7 @@ const num = (value) => {
 export function tradeView(raw, mint) {
   const a = raw.attributes ?? {};
   const side = a.to_token_address === mint ? 'buy' : a.from_token_address === mint ? 'sell' : null;
-  if (!side) return null;
+  if (!side || !Number.isFinite(Date.parse(a.block_timestamp))) return null;
   return {
     id: raw.id,
     side,
@@ -90,7 +90,7 @@ export function buildTape(tradesResponse, tradersResponse, mint, now = Date.now(
     buyUsd: sum(recent, 'buy'),
     sellUsd: sum(recent, 'sell'),
     trades: recent.length,
-    wallets: new Set(recent.map((trade) => trade.wallet)).size,
+    wallets: new Set(recent.map((trade) => trade.wallet).filter(Boolean)).size,
   };
   const dust = recent.filter((trade) => trade.usd < DUST_USD).length;
   const dustShare = recent.length ? dust / recent.length : 0;
@@ -118,5 +118,9 @@ export const fetchTrades = (mint, client = coingeckoClient()) => cgGet(`/onchain
 
 export const fetchTopTraders = (mint, client = coingeckoClient()) =>
   cgGet(`/onchain/networks/solana/tokens/${mint}/top_traders`, { traders: 50, sort: 'realized_pnl_usd_desc', include_address_label: 'true' }, client)
-    // Only tokens created after Sep 2023 are covered: older ones get the tape without smart-money marks.
-    .catch(() => null);
+    // Only tokens created after Sep 2023 are covered (404 otherwise): those get the tape without smart-money marks.
+    // Any other error is thrown, so it is not cached as "not covered".
+    .catch((error) => {
+      if (/HTTP (404|422)/.test(error.message)) return null;
+      throw error;
+    });

@@ -1,5 +1,5 @@
 import { cgGet, coingeckoClient } from './coingecko.js';
-import { solanaAddresses } from './onchain.js';
+import { SOLANA_ADDRESS, solanaAddresses } from './onchain.js';
 
 // "Move starting now": Solana pools whose last 5 minutes outrun their last hour,
 // from CoinGecko's on-chain trending pools. Catches a move while it starts,
@@ -30,7 +30,7 @@ const txWindow = (raw) => ({ buys: raw?.buys ?? 0, sells: raw?.sells ?? 0, buyer
 export function poolView(pool, tokensById, now = Date.now()) {
   const a = pool.attributes ?? {};
   const token = tokensById.get(pool.relationships?.base_token?.data?.id) ?? {};
-  if (!token.address || NOT_TOKENS.has(token.address)) return null;
+  if (!token.address || NOT_TOKENS.has(token.address) || !SOLANA_ADDRESS.test(a.address ?? '')) return null;
   const created = Date.parse(a.pool_created_at);
   return {
     pool: a.address,

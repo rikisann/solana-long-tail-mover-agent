@@ -6,9 +6,9 @@ const NOW = Date.parse('2026-12-14T04:00:00Z');
 
 const tx = (buys, sells, buyers, sellers) => ({ buys, sells, buyers, sellers });
 const rawPool = (over = {}) => ({
-  id: 'solana_POOL1',
+  id: 'solana_Poo1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1',
   attributes: {
-    address: 'POOL1',
+    address: 'Poo1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1',
     name: 'SNOW / SOL',
     base_token_price_usd: '0.0002',
     pool_created_at: '2026-12-14T03:06:00Z',
@@ -34,7 +34,7 @@ test('poolView normalizes numbers, age and the base token', () => {
   assert.equal(view.volume.m5, 301510);
   assert.equal(view.liquidity, 143450);
   assert.equal(view.coinId, null);
-  assert.equal(view.url, 'https://www.geckoterminal.com/solana/pools/POOL1');
+  assert.equal(view.url, 'https://www.geckoterminal.com/solana/pools/Poo1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1');
 });
 
 test('poolView drops pools whose base token is SOL or a stablecoin', () => {
@@ -61,9 +61,9 @@ test('flagsOf catches one-way flow, fresh pools and thin liquidity', () => {
 });
 
 test('buildRadar ranks starting moves first and attaches CoinGecko ids from the address book', () => {
-  const calm = rawPool({ address: 'POOL2', price_change_percentage: { m5: '0.1', m15: '0.2', h1: '0.5', h24: '1' }, volume_usd: { m5: '100', m15: '300', h1: '1200', h24: '9000' } });
+  const calm = rawPool({ address: 'Poo1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2', price_change_percentage: { m5: '0.1', m15: '0.2', h1: '0.5', h24: '1' }, volume_usd: { m5: '100', m15: '300', h1: '1200', h24: '9000' } });
   const response = {
-    data: [{ ...calm, id: 'solana_POOL2', relationships: { ...calm.relationships, base_token: { data: { id: 'solana_MINT2' } } } }, rawPool()],
+    data: [{ ...calm, id: 'solana_Poo1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2', relationships: { ...calm.relationships, base_token: { data: { id: 'solana_MINT2' } } } }, rawPool()],
     included: [
       { id: 'solana_MINT1', type: 'token', attributes: { address: 'MINT1', symbol: 'SNOW', name: 'Snow', coingecko_coin_id: null } },
       { id: 'solana_MINT2', type: 'token', attributes: { address: 'MINT2', symbol: 'CALM', name: 'Calm', coingecko_coin_id: null } },
@@ -77,15 +77,15 @@ test('buildRadar ranks starting moves first and attaches CoinGecko ids from the 
 });
 
 test('buildRadar keeps one row per token, the most active pool', () => {
-  const twin = rawPool({ address: 'POOL3', volume_usd: { m5: '10', m15: '20', h1: '40', h24: '100' } });
-  const response = { data: [{ ...twin, id: 'solana_POOL3' }, rawPool()], included: [{ id: 'solana_MINT1', attributes: { address: 'MINT1', symbol: 'SNOW' } }] };
+  const twin = rawPool({ address: 'Poo1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa3', volume_usd: { m5: '10', m15: '20', h1: '40', h24: '100' } });
+  const response = { data: [{ ...twin, id: 'solana_Poo1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa3' }, rawPool()], included: [{ id: 'solana_MINT1', attributes: { address: 'MINT1', symbol: 'SNOW' } }] };
   const radar = buildRadar([response], new Map(), NOW);
   assert.equal(radar.length, 1);
-  assert.equal(radar[0].pool, 'POOL1');
+  assert.equal(radar[0].pool, 'Poo1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1');
 });
 
 test('buildRadar flags different mints trending under one symbol', () => {
-  const clone = { ...rawPool({ address: 'POOL9' }), id: 'solana_POOL9', relationships: { ...rawPool().relationships, base_token: { data: { id: 'solana_MINT9' } } } };
+  const clone = { ...rawPool({ address: 'Poo1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9' }), id: 'solana_Poo1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9', relationships: { ...rawPool().relationships, base_token: { data: { id: 'solana_MINT9' } } } };
   const response = {
     data: [rawPool(), clone],
     included: [

@@ -68,6 +68,7 @@ export default function AskPanel({ open, onClose, onOpenToken, pending, onPendin
   const inputRef = useRef(null);
   const endRef = useRef(null);
   const seq = useRef(0);
+  const consumed = useRef(null);
 
   const ask = async (question, coinId = null) => {
     const text = question.trim();
@@ -86,7 +87,9 @@ export default function AskPanel({ open, onClose, onOpenToken, pending, onPendin
   };
 
   useEffect(() => {
-    if (pending) {
+    // StrictMode runs effects twice in development: ask each request once.
+    if (pending && consumed.current !== pending) {
+      consumed.current = pending;
       ask(pending.question, pending.id);
       onPendingDone();
     }

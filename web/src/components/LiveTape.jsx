@@ -68,7 +68,11 @@ export default function LiveTape({ mint, compact = false }) {
         <span className="agent-label">
           <span className="live-dot" aria-hidden="true" /> Live trades
         </span>
-        {tape && <span className="tape-updated">updated {ago(tape.generatedAt, now)} ago</span>}
+        {tape && (
+          <span className={error ? 'tape-updated stale' : 'tape-updated'}>
+            {error ? `paused: ${error}` : `updated ${ago(tape.generatedAt, now)} ago`}
+          </span>
+        )}
       </header>
       {error && !tape && <p className="tape-empty">{error}</p>}
       {!tape && !error && <p className="tape-empty">Loading on-chain trades…</p>}

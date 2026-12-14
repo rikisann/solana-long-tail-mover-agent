@@ -35,12 +35,15 @@ export function parseQuestion(raw) {
   const intent = intentOf(raw);
   const address = raw.match(MINT_IN_TEXT)?.[0];
   if (address) return { intent, address };
+  // A word written as a ticker ($SAFE, or PUMP in an otherwise lower-case question)
+  // is kept even when it is also a common word.
+  const shouting = raw === raw.toUpperCase();
   const words = raw
-    .toLowerCase()
-    .replace(/[^a-z0-9$.\s-]/g, ' ')
+    .replace(/[^A-Za-z0-9$.\s-]/g, ' ')
     .split(/\s+/)
-    .map((word) => word.replace(/^\$/, '').replace(/[.-]+$/, ''))
-    .filter((word) => word && !STOP_WORDS.has(word));
+    .map((word) => ({ ticker: word.startsWith('$') || (!shouting && /^[A-Z0-9]{2,}$/.test(word) && /[A-Z]/.test(word)), word: word.replace(/^\$/, '').replace(/[.-]+$/, '').toLowerCase() }))
+    .filter(({ word, ticker }) => word && (ticker || !STOP_WORDS.has(word)))
+    .map(({ word }) => word);
   if (words.length === 0) return { intent, error: 'Which token? Name it, or paste its Solana mint address.' };
   return { intent, term: words.slice(0, MAX_TERM_WORDS).join(' ') };
 }
@@ -71,8 +74,14 @@ export async function resolveToken(question, deps = defaultDeps(coingeckoClient(
     for (const [id, address] of book) if (address === question.address) return { id, others: [] };
     return { error: 'That mint is not listed on CoinGecko, so there is no market data to explain it with.' };
   }
-  const { coins } = await deps.search(question.term);
-  const { coin, others } = pickSolanaCoin(coins, book, question.term);
+  let { coins } = await deps.search(question.term);
+  let { coin, others } = pickSolanaCoin(coins, book, question.term);
+  const first = question.term.split(' ')[0];
+  if (!coin && first !== question.term) {
+    // Extra words ("bonk tomorrow") can sink a search: try the first word alone.
+    ({ coins } = await deps.search(first));
+    ({ coin, others } = pickSolanaCoin(coins, book, first));
+  }
   if (!coin) {
     return {
       error: coins?.length

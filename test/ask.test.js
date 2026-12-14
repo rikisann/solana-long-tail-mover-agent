@@ -65,3 +65,22 @@ test('resolveToken explains when a match exists but is not on Solana', async () 
   const none = { addresses: async () => book, search: async () => ({ coins: [] }) };
   assert.match((await resolveToken({ term: 'zzz' }, none)).error, /no token matching/);
 });
+
+test('parseQuestion keeps tickers that are also common words when written as tickers', () => {
+  assert.deepEqual(parseQuestion('Why did PUMP move?'), { intent: 'why', term: 'pump' });
+  assert.deepEqual(parseQuestion('is $SAFE a rug'), { intent: 'risk', term: 'safe' });
+  assert.deepEqual(parseQuestion('WHY DID BONK MOVE'), { intent: 'why', term: 'bonk' });
+});
+
+test('resolveToken retries with the first word when the full term matches nothing', async () => {
+  const searched = [];
+  const deps = {
+    addresses: async () => book,
+    search: async (term) => {
+      searched.push(term);
+      return { coins: term === 'bonk' ? [{ id: 'bonk', symbol: 'BONK' }] : [] };
+    },
+  };
+  assert.deepEqual(await resolveToken({ term: 'bonk tomorrow' }, deps), { id: 'bonk', others: [] });
+  assert.deepEqual(searched, ['bonk tomorrow', 'bonk']);
+});
