@@ -1,8 +1,10 @@
-import { formatPrice, formatUsd } from '../../../src/format.js';
+import { causeLabel } from '../../../src/answer.js';
+import { formatPct, formatPrice, formatUsd } from '../../../src/format.js';
 import ChangePill from './ChangePill.jsx';
 import CoinGeckoCredit from './CoinGeckoCredit.jsx';
 import CoinGeckoLinks from './CoinGeckoLinks.jsx';
 import OnchainPanel from './OnchainPanel.jsx';
+import PriceChart from './PriceChart.jsx';
 import RiskCard from './RiskCard.jsx';
 import SaveButton from './SaveButton.jsx';
 import Sparkline from './Sparkline.jsx';
@@ -30,6 +32,8 @@ function Stats({ token }) {
     ['Market cap', formatUsd(token.marketCap)],
     ['24h volume', formatUsd(token.volume24h)],
     ['Turnover', token.turnover === null ? 'n/a' : `${Math.round(token.turnover * 100)}%`],
+    ['DEX liquidity', token.dex?.liquidity ? formatUsd(token.dex.liquidity) : 'n/a'],
+    ['Market cap rank', token.marketCapRank ? `#${token.marketCapRank}` : 'n/a'],
     ['Mover score', token.score ?? 'n/a'],
   ];
   return (
@@ -41,30 +45,6 @@ function Stats({ token }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-function PriceHeader({ token, rank, compact }) {
-  return (
-    <header className="card-head">
-      <div className="card-id">
-        <TokenIcon token={token} size={compact ? 32 : 40} />
-        <div className="card-title">
-          <h2>
-            {token.name} <span>{token.symbol}</span>
-          </h2>
-          <p>{rank ? `#${rank} mover today` : `Market cap rank ${token.marketCapRank ?? 'n/a'}`}</p>
-        </div>
-      </div>
-      <div className="card-price">
-        <strong>{formatPrice(token.price)}</strong>
-        <span className="card-changes">
-          <ChangePill value={token.change24h} label="24h" />
-          {!compact && <ChangePill value={token.change1h} label="1h" size="sm" />}
-          {!compact && <ChangePill value={token.change7d} label="7d" size="sm" />}
-        </span>
-      </div>
-    </header>
   );
 }
 
@@ -90,35 +70,107 @@ function AgentBrief({ explanation, compact, secondary }) {
   );
 }
 
-export default function TokenCard({ token, rank, saved, onSaved, compact = false, footer = null }) {
+function Source({ token }) {
   return (
-    <article className={compact ? 'card compact' : 'card'}>
-      <PriceHeader token={token} rank={rank} compact={compact} />
+    <p className="card-source">
+      <CoinGeckoCredit compact /> ·{' '}
+      <a href={token.coingeckoUrl} target="_blank" rel="noreferrer">
+        {token.symbol} on CoinGecko
+      </a>
+    </p>
+  );
+}
+
+/** Watchlist card: the essentials at a glance. */
+function CompactCard({ token, footer }) {
+  return (
+    <article className="card compact">
+      <header className="card-head">
+        <div className="card-id">
+          <TokenIcon token={token} size={32} />
+          <div className="card-title">
+            <h2>
+              {token.name} <span>{token.symbol}</span>
+            </h2>
+            <p>Market cap rank {token.marketCapRank ?? 'n/a'}</p>
+          </div>
+        </div>
+        <div className="card-price">
+          <strong>{formatPrice(token.price)}</strong>
+          <ChangePill value={token.change24h} label="24h" />
+        </div>
+      </header>
       {token.sparkline7d && (
         <div className="chart">
-          <Sparkline points={token.sparkline7d} width={600} height={compact ? 56 : 96} area label="7-day price chart" />
+          <Sparkline points={token.sparkline7d} width={600} height={56} area label="7-day price chart" />
           <span className="chart-label">7 days</span>
         </div>
       )}
-      <WhyPanel catalyst={token.catalyst} compact={compact} />
-      <AgentBrief explanation={token.explanation} compact={compact} secondary={Boolean(token.catalyst)} />
-      {!compact && (token.track || token.risk) && (
-        <div className="decide">
-          <TrackRecord track={token.track} />
-          <RiskCard risk={token.risk} />
+      <WhyPanel catalyst={token.catalyst} compact />
+      <AgentBrief explanation={token.explanation} compact secondary={Boolean(token.catalyst)} />
+      {footer}
+      <Source token={token} />
+    </article>
+  );
+}
+
+/** The full token view: price and chart, the agent's answer beside it, then the evidence. */
+export default function TokenCard({ token, rank, saved, onSaved, context = null, compact = false, footer = null }) {
+  if (compact) return <CompactCard token={token} footer={footer} />;
+  const cause = causeLabel(token.catalyst);
+  const sector = token.catalyst?.refs?.sector?.name;
+  return (
+    <article className="card token-view">
+      <header className="tv-head">
+        <TokenIcon token={token} size={48} />
+        <div className="tv-name">
+          <h2>
+            {token.name} <span>{token.symbol}</span>
+          </h2>
+          <p>{rank ? `#${rank} mover today` : `Market cap rank ${token.marketCapRank ?? 'n/a'}`}</p>
         </div>
-      )}
-      {!compact && <OnchainPanel token={token} />}
-      {!compact && <Stats token={token} />}
-      {!compact && <RangeBar token={token} />}
-      {!compact && <CoinGeckoLinks token={token} />}
-      {footer ?? <SaveButton token={token} saved={saved} onSaved={onSaved} />}
-      <p className="card-source">
-        <CoinGeckoCredit compact /> ·{' '}
-        <a href={token.coingeckoUrl} target="_blank" rel="noreferrer">
-          {token.symbol} on CoinGecko
-        </a>
-      </p>
+        <div className="tv-chips">
+          {sector && <span className="chip">{sector}</span>}
+          {cause && <span className={`chip cause ${token.catalyst.kind}`}>{cause}</span>}
+        </div>
+      </header>
+
+      <div className="tv-grid">
+        <section className="tv-top" aria-label="Price">
+          <strong className="tv-price">{formatPrice(token.price)}</strong>
+          <div className="tv-delta">
+            <ChangePill value={token.change24h} label="24h" />
+            <ChangePill value={token.change1h} label="1h" size="sm" />
+            <ChangePill value={token.change7d} label="7d" size="sm" />
+            {context && (
+              <span className="tv-market">
+                SOL {formatPct(context.solChange24h)} · median Solana token {formatPct(context.medianChange24h)}
+              </span>
+            )}
+          </div>
+          <PriceChart points={token.sparkline7d} end={token.lastUpdated} />
+        </section>
+
+        <aside className="tv-side" aria-label="The agent's answer">
+          <WhyPanel catalyst={token.catalyst} />
+          <SaveButton token={token} saved={saved} onSaved={onSaved} />
+        </aside>
+
+        <div className="tv-body">
+          <AgentBrief explanation={token.explanation} secondary={Boolean(token.catalyst)} />
+          {(token.track || token.risk) && (
+            <div className="decide">
+              <TrackRecord track={token.track} />
+              <RiskCard risk={token.risk} />
+            </div>
+          )}
+          <OnchainPanel token={token} />
+          <Stats token={token} />
+          <RangeBar token={token} />
+          <CoinGeckoLinks token={token} />
+          <Source token={token} />
+        </div>
+      </div>
     </article>
   );
 }

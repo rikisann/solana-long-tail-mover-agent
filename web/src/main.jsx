@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import { RPC_ENDPOINT } from './lib/solana.js';
 import './styles.css';
+import './explorer.css';
 
 // Empty list: wallets that implement the Wallet Standard (Phantom, Solflare,
 // Backpack, ...) are detected automatically.

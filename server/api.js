@@ -1,3 +1,5 @@
+import { parseQuestion, resolveToken, resolverDeps } from '../src/ask.js';
+import { coingeckoClient } from '../src/coingecko.js';
 import { buildMoversReport, buildTokensReport } from '../src/report.js';
 import { clientIp, handleRpc, takeBudget } from './rpc.js';
 
@@ -49,6 +51,17 @@ async function getTokens(ids) {
   return cached(`tokens:${ids.join(',')}`, () => buildTokensReport(ids, context));
 }
 
+// One question: a CoinGecko search (skipped for a pasted mint) plus one token analysis.
+// Shares the per-IP budget with /api/tokens, since both spend paid calls on user input.
+async function answer(question, pickedId) {
+  const key = `resolve:${question.address ?? question.term}`;
+  const resolved = pickedId ? { id: pickedId, others: [] } : await cached(key, () => resolveToken(question, resolverDeps(coingeckoClient())));
+  if (resolved.error) return { status: 404, body: { error: resolved.error } };
+  const { tokens } = await getTokens([resolved.id]);
+  if (!tokens[0]) return { status: 404, body: { error: 'CoinGecko has no current market data for that token.' } };
+  return { status: 200, body: { intent: question.intent, token: tokens[0], others: resolved.others } };
+}
+
 function send(res, status, body) {
   res.statusCode = status;
   res.setHeader('content-type', 'application/json; charset=utf-8');
@@ -76,6 +89,16 @@ export async function handleApi(req, res) {
       if (error) send(res, 400, { error });
       else if (!takeBudget(`tokens:${clientIp(req)}`, TOKENS_REQUEST_COST)) send(res, 429, { error: 'Too many requests. Try again in a minute.' });
       else send(res, 200, await getTokens(ids));
+    } else if (url.pathname === '/api/ask') {
+      const question = parseQuestion(url.searchParams.get('q'));
+      const pickedId = url.searchParams.get('id');
+      if (pickedId !== null && !ID_PATTERN.test(pickedId)) send(res, 400, { error: 'Invalid token id.' });
+      else if (question.error && !pickedId) send(res, 400, { error: question.error });
+      else if (!takeBudget(`tokens:${clientIp(req)}`, TOKENS_REQUEST_COST)) send(res, 429, { error: 'Too many questions. Try again in a minute.' });
+      else {
+        const { status, body } = await answer({ intent: question.intent ?? 'why', ...question }, pickedId);
+        send(res, status, body);
+      }
     } else {
       send(res, 404, { error: 'Not found' });
     }

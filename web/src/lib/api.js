@@ -8,3 +8,6 @@ async function getJson(path) {
 export const fetchMovers = () => getJson('/api/movers');
 
 export const fetchTokens = (ids) => getJson(`/api/tokens?ids=${encodeURIComponent(ids.join(','))}`);
+
+export const askAgent = (question, id = null) =>
+  getJson(`/api/ask?q=${encodeURIComponent(question)}${id ? `&id=${encodeURIComponent(id)}` : ''}`);
