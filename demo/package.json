@@ -1,0 +1,12 @@
+{
+  "name": "mover-agent-demo-video",
+  "private": true,
+  "type": "module",
+  "description": "Scripted, reproducible demo video for the live app (Playwright + edge-tts + ffmpeg).",
+  "scripts": {
+    "video": "node make-video.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.56.0"
+  }
+}

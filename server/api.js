@@ -1,4 +1,5 @@
 import { buildMoversReport, buildTokensReport } from '../src/report.js';
+import { handleRpc } from './rpc.js';
 
 const CACHE_TTL_MS = 60_000;
 const CACHE_MAX_ENTRIES = 200;
@@ -57,6 +58,10 @@ function send(res, status, body) {
 export async function handleApi(req, res) {
   const url = new URL(req.url, 'http://localhost');
   if (!url.pathname.startsWith('/api/')) return false;
+  if (url.pathname === '/api/rpc') {
+    await handleRpc(req, res);
+    return true;
+  }
   if (req.method !== 'GET') {
     send(res, 405, { error: 'Method not allowed' });
     return true;

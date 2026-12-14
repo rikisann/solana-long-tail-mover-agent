@@ -4,6 +4,8 @@ import { coingeckoClient } from '../src/coingecko.js';
 import { explainMove } from '../src/explain.js';
 import { isExcluded, marketContext, rankMovers } from '../src/movers.js';
 import { cached, parseIds } from '../server/api.js';
+import { decodeBase58, isWatchlistTransaction } from '../server/memo-tx.js';
+import { rpcUpstream, takeBudget, validateRpcBody } from '../server/rpc.js';
 import { hasWatchMemo, parseWatchlist, watchMemo } from '../web/src/lib/memo.js';
 
 const coin = (overrides) => ({
@@ -127,4 +129,52 @@ test('parseIds validates and dedupes CoinGecko ids', () => {
   assert.ok(parseIds('').error);
   assert.ok(parseIds('bonk;drop').error);
   assert.ok(parseIds(Array.from({ length: 51 }, (_, i) => `t${i}`).join(',')).error);
+});
+
+test('the RPC relay forwards only the calls the app needs', () => {
+  const call = (method, params = []) => ({ jsonrpc: '2.0', id: 1, method, params });
+  assert.ok(validateRpcBody(JSON.stringify(call('getLatestBlockhash'))).body);
+  assert.ok(validateRpcBody(JSON.stringify([call('getTransaction'), call('getTransaction')])).body);
+  assert.equal(validateRpcBody(JSON.stringify(call('requestAirdrop'))).error, 'Method not allowed');
+  assert.equal(validateRpcBody(JSON.stringify([call('getTransaction'), call('getProgramAccounts')])).error, 'Method not allowed');
+  assert.equal(validateRpcBody(JSON.stringify([])).error, 'Send 1 to 25 calls');
+  assert.equal(validateRpcBody(JSON.stringify(Array(26).fill(call('getTransaction')))).error, 'Send 1 to 25 calls');
+  assert.equal(validateRpcBody(JSON.stringify(call('getSignaturesForAddress', ['x', { limit: 5000 }]))).error, 'limit too large');
+  const cleaned = validateRpcBody(JSON.stringify({ ...call('getBlockHeight'), extra: 'dropped' })).body;
+  assert.deepEqual(Object.keys(cleaned).sort(), ['id', 'jsonrpc', 'method', 'params']);
+  assert.equal(validateRpcBody('not json').error, 'Body must be JSON-RPC');
+  assert.equal(rpcUpstream({}), 'https://api.mainnet-beta.solana.com');
+  assert.equal(rpcUpstream({ SOLANA_RPC_URL: 'https://rpc.example' }), 'https://rpc.example');
+});
+
+// Builds a one-signer legacy transaction calling `program` with `data`.
+function legacyTx(program, data) {
+  const payer = Buffer.alloc(32, 7);
+  const shortvec = (n) => Buffer.from([n]);
+  const message = Buffer.concat([
+    Buffer.from([1, 0, 1]),
+    shortvec(2), payer, decodeBase58(program),
+    Buffer.alloc(32, 9),
+    shortvec(1), Buffer.from([1]), shortvec(1), Buffer.from([0]), shortvec(data.length), Buffer.from(data),
+  ]);
+  return Buffer.concat([shortvec(1), Buffer.alloc(64), message]);
+}
+
+test('the relay only broadcasts watchlist memo transactions', () => {
+  const memo = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
+  assert.ok(isWatchlistTransaction(legacyTx(memo, 'longtail:watch:v1:bonk')));
+  assert.ok(!isWatchlistTransaction(legacyTx(memo, 'gm')));
+  assert.ok(!isWatchlistTransaction(legacyTx('11111111111111111111111111111111', 'longtail:watch:v1:bonk')));
+  assert.ok(!isWatchlistTransaction(Buffer.from([1, 2, 3])));
+  const send = (tx) => validateRpcBody(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'sendTransaction', params: [tx.toString('base64'), { encoding: 'base64' }] }));
+  assert.ok(send(legacyTx(memo, 'longtail:watch:v1:bonk')).body);
+  assert.equal(send(legacyTx('11111111111111111111111111111111', 'x')).error, 'only watchlist memo transactions can be sent');
+});
+
+test('takeBudget limits calls per IP per minute', () => {
+  const now = 1_000_000;
+  assert.ok(takeBudget('1.2.3.4', 200, now));
+  assert.ok(!takeBudget('1.2.3.4', 50, now + 1000));
+  assert.ok(takeBudget('5.6.7.8', 50, now + 1000));
+  assert.ok(takeBudget('1.2.3.4', 50, now + 61_000));
 });

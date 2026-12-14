@@ -9,3 +9,5 @@ data/movers.json
 .keys/
 .vercel
 .env*
+demo/node_modules/
+demo/out/

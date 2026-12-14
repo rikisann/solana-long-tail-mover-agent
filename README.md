@@ -1,6 +1,6 @@
 # Why did it move? · Solana token mover agent
 
-**Live demo: https://solana-long-tail-mover-agent.vercel.app** (wallet saves run on Solana devnet)
+**Live demo: https://solana-long-tail-mover-agent.vercel.app** (wallet saves are real Solana mainnet transactions, about 0.000005 SOL each)
 
 Solana tokens move double digits in a day and the reason is buried in raw charts. This agent scans the Solana ecosystem on CoinGecko, ranks the most unusual 24h moves, and explains each one in plain language. Save a token to your watchlist by signing a Solana memo transaction: the watchlist is read back from your wallet's on-chain history, not from a local bookmark.
 
@@ -52,7 +52,7 @@ CoinGecko endpoints used:
 
 ### Solana cluster
 
-Saves go to **devnet** by default, so no real funds are needed. Get devnet SOL at https://faucet.solana.com and switch your wallet to devnet. Set `VITE_SOLANA_CLUSTER=mainnet-beta` (and optionally `VITE_SOLANA_RPC_URL`) to use mainnet; a save costs about 0.000005 SOL.
+Saves go to **Solana mainnet** by default; a save costs the network fee, about 0.000005 SOL. Public mainnet RPC refuses browser requests, so the app talks to its own `/api/rpc` relay, which forwards only the six calls the app needs (`getLatestBlockhash`, `getBlockHeight`, `getSignatureStatuses`, `getSignaturesForAddress`, `getTransaction`, `sendTransaction`) to `SOLANA_RPC_URL` (default: the public mainnet endpoint). Set `SOLANA_RPC_URL` to a provider URL (e.g. Helius) for higher rate limits; it stays server-side. For a free test run, set `VITE_SOLANA_CLUSTER=devnet`, get devnet SOL at https://faucet.solana.com, and switch your wallet to devnet.
 
 ## CoinGecko usage
 
