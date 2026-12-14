@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype 4 · Ask</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #161716; --side: #1c1d1c; --card: #202221; --card-2: #272a28; --line: #2e312f; --line-2: #3a3e3b;
+    --text: #ecedea; --text-2: #c3c6c0; --muted: #8f948c;
+    --accent: #3ee0c5; --accent-bg: rgba(62,224,197,.12);
+    --up: #4ade80; --down: #fb7185; --warn: #fbbf24;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 'Instrument Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .num { font-family: 'JetBrains Mono', monospace; font-size: .92em; font-variant-numeric: tabular-nums; }
+  .app { display: grid; grid-template-columns: 64px minmax(0, 1fr) 320px; min-height: 100vh; }
+  .rail { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 0; }
+  .rail .mark { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); display: grid; place-items: center; margin-bottom: 14px; }
+  .rail button { all: unset; cursor: pointer; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); transition: background-color 150ms ease, color 150ms ease; }
+  .rail button[aria-current] { background: var(--card-2); color: var(--text); }
+
+  main { padding: 34px 48px 140px; display: flex; justify-content: center; }
+  .col { width: 100%; max-width: 760px; }
+  .q { font-size: 34px; line-height: 1.15; letter-spacing: -.03em; font-weight: 600; margin: 0 0 18px; }
+  .q img { width: 34px; height: 34px; border-radius: 50%; vertical-align: -6px; margin-right: 6px; }
+  .tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
+  .tabs button { all: unset; cursor: pointer; padding: 10px 0; color: var(--muted); font-weight: 500; position: relative; transition: color 150ms ease; }
+  .tabs button[aria-selected="true"] { color: var(--text); }
+  .tabs button[aria-selected="true"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--text); border-radius: 2px; }
+
+  .steps { border: 1px solid var(--line); border-radius: 14px; padding: 6px 16px; margin-bottom: 26px; }
+  .steps summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; padding: 10px 0; font-weight: 500; color: var(--text-2); }
+  .steps summary::-webkit-details-marker { display: none; }
+  .steps summary .chev { margin-left: auto; transition: transform 200ms var(--ease-out); }
+  .steps[open] summary .chev { transform: rotate(180deg); }
+  .steps ol { list-style: none; margin: 0; padding: 0 0 10px; }
+  .steps li { display: flex; gap: 12px; align-items: center; padding: 6px 0; color: var(--text-2); font-size: 14px; opacity: 0; transform: translateY(4px); animation: in 260ms var(--ease-out) forwards; }
+  .steps li .ck { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-bg); flex: none; }
+  .steps li .ck svg { stroke-dasharray: 20; stroke-dashoffset: 20; animation: tick 300ms var(--ease-out) forwards; animation-delay: inherit; }
+  .steps li em { margin-left: auto; font-style: normal; color: var(--muted); font-size: 12px; }
+  @keyframes in { to { opacity: 1; transform: none; } }
+  @keyframes tick { to { stroke-dashoffset: 0; } }
+
+  .answer > * { opacity: 0; transform: translateY(6px); animation: in 380ms var(--ease-out) forwards; }
+  .lbl { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin: 0 0 10px; }
+  .lbl i { width: 16px; height: 16px; border-radius: 4px; background: var(--accent); }
+  .answer p { margin: 0 0 14px; color: var(--text-2); font-size: 16px; }
+  .answer p.first { font-size: 19px; color: var(--text); line-height: 1.5; }
+  .answer strong { color: var(--text); font-weight: 600; }
+  .cite { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 5px; background: var(--card-2); color: var(--text-2); font-size: 11px; font-weight: 600; vertical-align: 2px; margin-left: 2px; }
+  .sources { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 22px; }
+  .src { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 12px; color: var(--muted); }
+  .src b { display: block; color: var(--text); font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .chart { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px 10px; margin: 8px 0 22px; }
+  .chart .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .chart .top b { font-size: 22px; letter-spacing: -.02em; }
+  .chart svg { width: 100%; height: 150px; display: block; }
+  .chart path.l { fill: none; stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1100ms var(--ease-out) 300ms forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px 0 24px; }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+  .box h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .box .big { font-size: 30px; font-weight: 600; letter-spacing: -.03em; }
+  .box p { font-size: 13px !important; margin: 4px 0 0 !important; }
+  .meter { height: 8px; border-radius: 4px; background: var(--card-2); margin-top: 12px; overflow: hidden; display: flex; }
+  .meter i { background: var(--up); transform-origin: left; animation: grow 700ms var(--ease-out) 400ms both; }
+  .meter em { background: rgba(251,113,133,.55); flex: 1; }
+  @keyframes grow { from { transform: scaleX(0); } }
+  .flags { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; }
+  .flags li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; color: var(--text-2); }
+  .flags b { font-weight: 600; } .flags .ok { color: var(--up); } .flags .warn { color: var(--warn); } .flags .bad { color: var(--down); } .flags .unknown { color: var(--muted); }
+  .related h3 { font-size: 15px; margin: 0 0 6px; }
+  .related button { all: unset; cursor: pointer; display: flex; justify-content: space-between; width: 100%; padding: 12px 0; border-top: 1px solid var(--line); color: var(--text-2); transition: color 150ms ease; }
+  .acts { display: flex; gap: 8px; margin: 0 0 26px; }
+  .acts button, .acts a { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line-2); font-size: 13px; font-weight: 500; color: var(--text-2); transition: background-color 150ms ease, transform 140ms var(--ease-out); }
+  .acts .p { background: var(--accent); color: #062e27; border-color: transparent; font-weight: 600; }
+  .acts :active { transform: scale(.97); }
+
+  .ask { position: fixed; bottom: 22px; left: calc(64px + (100vw - 64px - 320px) / 2); transform: translateX(-50%); width: min(760px, calc(100vw - 64px - 320px - 96px)); background: var(--card); border: 1px solid var(--line-2); border-radius: 18px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; color: var(--muted); box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+  .ask span { flex: 1; }
+  .ask button { all: unset; cursor: pointer; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; }
+
+  aside { border-left: 1px solid var(--line); padding: 26px 20px; }
+  aside h2 { font-size: 14px; margin: 0 0 12px; font-weight: 600; }
+  .seg { display: flex; gap: 4px; margin-bottom: 10px; }
+  .seg button { all: unset; cursor: pointer; padding: 5px 10px; border-radius: 8px; font-size: 13px; color: var(--muted); font-weight: 500; }
+  .seg button[aria-pressed="true"] { background: var(--card-2); color: var(--text); }
+  .list button { all: unset; cursor: pointer; display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 9px 8px; border-radius: 10px; box-sizing: border-box; transition: background-color 150ms ease; }
+  .list button[aria-current="true"] { background: var(--card-2); }
+  .list img { width: 28px; height: 28px; border-radius: 50%; }
+  .list b { display: block; font-size: 14px; font-weight: 600; }
+  .list small { color: var(--muted); font-size: 12px; }
+  .list .c { font-size: 13px; text-align: right; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .mkt { margin-top: 22px; background: var(--card); border-radius: 14px; padding: 14px; font-size: 13px; color: var(--text-2); border: 1px solid var(--line); }
+  .mkt div { display: flex; justify-content: space-between; padding: 4px 0; }
+  .credit { margin-top: 14px; font-size: 12px; color: var(--muted); } .credit b { color: #8dc63f; font-weight: 500; }
+  @media (hover: hover) and (pointer: fine) {
+    .rail button:hover, .list button:hover { background: var(--card-2); }
+    .related button:hover { color: var(--text); }
+    .acts button:not(.p):hover, .acts a:hover { background: var(--card-2); }
+  }
+  @media (max-width: 1100px) { .app { grid-template-columns: 64px 1fr; } aside { display: none; } .ask { left: calc(64px + (100vw - 64px) / 2); width: min(760px, calc(100vw - 120px)); } }
+  @media (max-width: 700px) { .app { grid-template-columns: 1fr; } .rail { display: none; } main { padding: 22px 18px 140px; } .sources, .two { grid-template-columns: 1fr 1fr; } .ask { left: 50%; width: calc(100vw - 28px); } .q { font-size: 26px; } }
+  @media (prefers-reduced-motion: reduce) {
+    .steps li, .answer > * { animation: fade 200ms ease forwards; transform: none; }
+    .steps li .ck svg, .chart path.l { animation: none; stroke-dashoffset: 0; }
+    .meter i { animation: none; }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  }
+  /* Charts are uncovered left to right, line and fill together (a stroke dash misbehaves with non-scaling strokes). */
+  .chart path.l { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
+  .chart svg { animation: reveal 700ms var(--ease-in-out, cubic-bezier(0.77, 0, 0.175, 1)) 100ms both; }
+  @keyframes reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @media (prefers-reduced-motion: reduce) { .chart svg { animation: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Main">
+    <div class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#062e27" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/></svg></div>
+    <button aria-current="page" aria-label="Movers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></button>
+    <button aria-label="Watchlist"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+    <button aria-label="Method"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg></button>
+  </nav>
+  <main><div class="col" id="col"></div></main>
+  <aside>
+    <h2>Solana movers · 24h</h2>
+    <div class="seg" role="group" aria-label="Filter"><button aria-pressed="true" data-f="all">All</button><button aria-pressed="false" data-f="up">Gainers</button><button aria-pressed="false" data-f="down">Losers</button></div>
+    <div class="list" id="list"></div>
+    <div class="mkt" id="mkt"></div>
+    <div class="credit">Data by <b>CoinGecko API</b> · Not financial advice</div>
+  </aside>
+</div>
+<div class="ask" role="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Ask why any Solana token moved, or paste a mint address</span><button aria-label="Ask"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#062e27" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+  const { esc, usd, price, pct, sparkPath, kindLabel, riskLabel, shortVerdict } = P;
+  const { movers, context } = LT;
+  let current = movers[0].id, filter = 'all';
+  const check = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#3ee0c5" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const chev = '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  document.getElementById('mkt').innerHTML = `<div><span>SOL</span><span class="num">${pct(context.solChange24h)}</span></div><div><span>Median Solana token</span><span class="num">${pct(context.medianChange24h)}</span></div><div><span>Tokens scanned</span><span class="num">${context.sampleSize}</span></div>`;
+
+  function list() {
+    const xs = movers.filter((m) => filter === 'all' || (filter === 'up' ? m.change24h > 0 : m.change24h < 0));
+    document.getElementById('list').innerHTML = xs.map((m) => `<button data-id="${esc(m.id)}" aria-current="${m.id === current}">
+      <img src="${esc(m.image)}" alt=""><span><b>${esc(m.symbol)}</b><small class="num">${price(m.price)}</small></span>
+      <span class="c num ${m.change24h >= 0 ? 'up' : 'down'}">${pct(m.change24h)}</span></button>`).join('');
+  }
+
+  function stepsFor(m) {
+    const d = m.dex ?? {};
+    const checked = m.catalyst?.checked ?? [];
+    const rows = [
+      ['Compared the move with SOL and the median Solana token', `${pct(context.solChange24h)} / ${pct(context.medianChange24h)}`],
+      ...checked.map((c) => [`Checked ${c}`, (c.includes('news') || c.includes('insights')) && m.catalyst?.confidence === 'none' ? 'nothing published' : '']),
+      ['Read Solana DEX trades and pools', d.buys ? `${(d.buys + d.sells).toLocaleString()} trades` : 'none on Solana'],
+      ['Matched against past moves of this size', m.track?.stats ? `${m.track.stats.n} moves` : 'under 20%'],
+      ['Ran risk checks and a $1,000 Jupiter quote', riskLabel[m.risk?.level] ?? ''],
+    ];
+    return rows.map(([a, b], i) => `<li style="animation-delay:${i * 70}ms"><span class="ck">${check}</span>${esc(a)}<em class="num">${esc(b)}</em></li>`).join('');
+  }
+
+  function render() {
+    const m = movers.find((x) => x.id === current);
+    const t = m.track?.stats;
+    const d = m.dex ?? {};
+    const s = sparkPath(m.sparkline7d, 700, 150, 6);
+    const n = (m.catalyst?.checked ?? []).length + 4;
+    const base = n * 70 + 200;
+    const flags = (m.risk?.checks ?? []).map((c) => `<li><span>${esc(c.label)}</span><b class="${c.status}">${{ ok: 'OK', warn: 'Caution', bad: 'Red flag', unknown: 'Unknown' }[c.status] ?? ''}</b></li>`).join('');
+    const kept = t ? Math.round(t.continued) : 0;
+    document.getElementById('col').innerHTML = `
+      <h1 class="q"><img src="${esc(m.image)}" alt="">Why did ${esc(m.symbol)} ${m.change24h >= 0 ? 'jump' : 'drop'} ${pct(Math.abs(m.change24h), 0).replace('+', '')} today?</h1>
+      <div class="tabs" role="tablist"><button role="tab" aria-selected="true">Answer</button><button role="tab" aria-selected="false">Sources · ${n - 1}</button><button role="tab" aria-selected="false">Chart</button></div>
+      <details class="steps" open><summary><span class="ck" style="width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--accent-bg)">${check}</span>Worked through ${n} steps${chev}</summary><ol>${stepsFor(m)}</ol></details>
+      <div class="answer">
+        <div class="lbl" style="animation-delay:${base}ms"><i></i>Answer · ${kindLabel(m)}</div>
+        <p class="first" style="animation-delay:${base + 60}ms">${esc(shortVerdict(m))}<span class="cite">1</span></p>
+        <p style="animation-delay:${base + 120}ms">${esc(m.explanation?.brief ?? '')}<span class="cite">2</span></p>
+        <div class="sources" style="animation-delay:${base + 180}ms">
+          <div class="src"><b>CoinGecko news</b>${m.catalyst?.confidence === 'none' ? `no item for ${esc(m.symbol)}` : 'linked item found'}</div>
+          <div class="src"><b>On-chain trades</b>${d.buys ? `${(d.buys + d.sells).toLocaleString()} in 24h` : 'none on Solana'}</div>
+          <div class="src"><b>Holders</b>${esc((m.risk?.checks ?? []).find((c) => c.id === 'holders')?.detail ?? '—')}</div>
+          <div class="src"><b>Market backdrop</b>SOL ${pct(context.solChange24h)}</div>
+        </div>
+        <div class="chart" style="animation-delay:${base + 240}ms"><div class="top"><b class="num">${price(m.price)}</b><span class="num ${m.change7d >= 0 ? 'up' : 'down'}">${pct(m.change7d)} 7d</span></div>
+          <svg viewBox="0 0 700 150" preserveAspectRatio="none" aria-label="7-day price" role="img"><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3ee0c5" stop-opacity=".22"/><stop offset="1" stop-color="#3ee0c5" stop-opacity="0"/></linearGradient></defs><path d="${s.area}" fill="url(#g)"/><path class="l" d="${s.line}" pathLength="1" stroke="#3ee0c5" vector-effect="non-scaling-stroke"/></svg></div>
+        <div class="two" style="animation-delay:${base + 300}ms">
+          <div class="box"><h3>What usually happened next</h3>${t ? `<div class="big num ${t.median < 0 ? 'down' : 'up'}">${pct(t.median)}</div><p>median next 24h, ${t.n} past moves ${esc(m.track.label)}</p><div class="meter" aria-label="${kept}% kept going"><i style="width:${kept}%"></i><em></em></div><p>${kept}% kept going, ${100 - kept}% did not</p>` : '<p>Under 20%: no past-move group.</p>'}</div>
+          <div class="box"><h3>What can hurt you · ${esc(riskLabel[m.risk?.level] ?? '')}</h3><ul class="flags">${flags}</ul></div>
+        </div>
+        <div class="acts" style="animation-delay:${base + 360}ms"><button class="p">Save to watchlist</button><a href="${esc(m.coingeckoUrl)}" target="_blank" rel="noopener">Verify on CoinGecko</a><button>Copy answer</button></div>
+        <div class="related" style="animation-delay:${base + 420}ms"><h3>Related</h3>
+          <button>What would extend the move? <span>${chev}</span></button><button>Who holds ${esc(m.symbol)}? <span>${chev}</span></button><button>How did similar moves end? <span>${chev}</span></button></div>
+      </div>`;
+  }
+
+  document.getElementById('list').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    current = b.dataset.id; list(); render(); window.scrollTo({ top: 0 });
+  });
+  document.querySelector('.seg').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    filter = b.dataset.f;
+    document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    list();
+  });
+  list(); render();
+</script>
+</body>
+</html>

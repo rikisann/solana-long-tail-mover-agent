@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype 2 · Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0c0c11; --panel: #14141b; --panel-2: #1b1b24; --line: #24242f; --line-2: #30303d;
+    --text: #f2f2f6; --text-2: #c0c0cc; --muted: #8d8d9c;
+    --up: #36d399; --down: #ff6378; --warn: #f7b955;
+    --sol-a: #9945ff; --sol-b: #14f195;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 'Inter', system-ui, sans-serif; font-feature-settings: 'tnum', 'cv11'; -webkit-font-smoothing: antialiased; }
+  header { height: 64px; display: flex; align-items: center; gap: 32px; padding: 0 28px; border-bottom: 1px solid var(--line); }
+  .logo { font-weight: 650; letter-spacing: -.02em; display: flex; gap: 10px; align-items: center; }
+  .logo i { width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(135deg, var(--sol-a), var(--sol-b)); }
+  nav { display: flex; gap: 22px; color: var(--muted); font-weight: 500; }
+  nav a { color: inherit; text-decoration: none; transition: color 150ms ease; }
+  nav a[aria-current] { color: var(--text); }
+  .search { flex: 1; max-width: 420px; margin-left: auto; height: 38px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 14px; color: var(--muted); }
+  .connect { all: unset; cursor: pointer; padding: 9px 16px; border-radius: 12px; background: rgba(153,69,255,.16); color: #cba6ff; font-weight: 600; transition: background-color 150ms ease, transform 140ms var(--ease-out); }
+  .connect:active { transform: scale(.97); }
+
+  .layout { display: grid; grid-template-columns: 300px 1fr; max-width: 1440px; margin: 0 auto; }
+  aside { border-right: 1px solid var(--line); padding: 22px 14px; position: sticky; top: 0; height: calc(100vh - 64px); overflow: auto; }
+  aside h2 { font-size: 12px; font-weight: 500; color: var(--muted); margin: 0 10px 10px; display: flex; justify-content: space-between; }
+  .rail { position: relative; display: flex; flex-direction: column; }
+  .rail .ind { position: absolute; left: 0; right: 0; top: 0; height: 56px; border-radius: 12px; background: var(--panel-2); transition: transform 260ms var(--ease-in-out); }
+  .rail button { all: unset; position: relative; cursor: pointer; display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 12px; height: 56px; padding: 0 10px; border-radius: 12px; opacity: 0; transform: translateX(-6px); animation: in 320ms var(--ease-out) forwards; }
+  @keyframes in { to { opacity: 1; transform: none; } }
+  .rail img { width: 30px; height: 30px; border-radius: 50%; }
+  .rail b { display: block; font-weight: 600; font-size: 14px; }
+  .rail small { color: var(--muted); font-size: 12px; }
+  .rail .c { font-weight: 600; font-size: 13px; }
+  .up { color: var(--up); } .down { color: var(--down); }
+
+  main { padding: 26px 40px 64px; min-width: 0; }
+  .crumbs { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .crumbs b { color: var(--text); font-weight: 500; }
+  .stage > * { opacity: 0; transform: translateY(8px); animation: in 340ms var(--ease-out) forwards; animation-delay: calc(var(--i) * 45ms); }
+  .title { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .title img { width: 48px; height: 48px; border-radius: 50%; }
+  .title h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
+  .title h1 span { color: var(--muted); font-weight: 500; font-size: 18px; margin-left: 6px; }
+  .chips { display: flex; gap: 8px; margin-left: auto; }
+  .chip { font-size: 12px; font-weight: 500; padding: 5px 10px; border-radius: 999px; background: var(--panel-2); color: var(--text-2); border: 1px solid var(--line); }
+  .chip.flow { color: #cba6ff; border-color: rgba(153,69,255,.35); }
+  .chip.venue { color: var(--warn); border-color: rgba(247,185,85,.35); }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; }
+  .price { font-size: 44px; font-weight: 650; letter-spacing: -.035em; line-height: 1.05; }
+  .delta { margin: 6px 0 14px; font-weight: 500; }
+  .delta span { color: var(--muted); font-weight: 400; }
+  .chart { position: relative; height: 280px; }
+  .chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .chart .line { fill: none; stroke: url(#solgrad); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1000ms var(--ease-out) 120ms forwards; vector-effect: non-scaling-stroke; }
+  .chart .area { opacity: 0; animation: fadeIn 600ms var(--ease-out) 300ms forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes fadeIn { to { opacity: 1; } }
+  .chart .x { position: absolute; top: 0; bottom: 22px; width: 1px; background: var(--line-2); pointer-events: none; opacity: 0; transition: opacity 120ms ease; }
+  .chart .tip { position: absolute; top: -6px; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 8px; padding: 4px 8px; font-size: 12px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 120ms ease; }
+  .chart:hover .x, .chart:hover .tip { opacity: 1; }
+  .axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .ranges { display: flex; gap: 4px; margin: 14px 0 26px; }
+  .ranges button { all: unset; cursor: pointer; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .ranges button[aria-pressed="true"] { background: var(--panel-2); color: var(--text); }
+
+  h3 { font-size: 18px; font-weight: 650; letter-spacing: -.015em; margin: 0 0 14px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 24px; margin-bottom: 34px; }
+  .stats dt { color: var(--muted); font-size: 13px; }
+  .stats dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+  .split { height: 6px; border-radius: 3px; overflow: hidden; display: flex; margin-top: 8px; background: var(--line); }
+  .split i { background: var(--up); } .split em { background: var(--down); flex: 1; }
+
+  .answer { background: linear-gradient(180deg, rgba(153,69,255,.10), rgba(153,69,255,0) 60%), var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 22px; position: sticky; top: 20px; }
+  .answer .k { font-size: 12px; font-weight: 600; color: #cba6ff; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .answer .k i { width: 6px; height: 6px; border-radius: 50%; background: #cba6ff; }
+  .answer p.v { font-size: 17px; line-height: 1.45; font-weight: 550; letter-spacing: -.01em; margin: 0 0 12px; }
+  .answer p { color: var(--text-2); margin: 0 0 10px; }
+  .answer ul { list-style: none; padding: 0; margin: 14px 0 0; border-top: 1px solid var(--line); }
+  .answer li { padding: 10px 0 0; color: var(--text-2); font-size: 13px; display: flex; gap: 10px; }
+  .answer li::before { content: ''; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); margin-top: 8px; }
+  .answer .src { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+  .answer .src span { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; }
+  .cta { display: flex; gap: 8px; margin-top: 18px; }
+  .cta button, .cta a { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 11px 0; border-radius: 12px; font-weight: 600; font-size: 14px; transition: transform 140ms var(--ease-out), filter 150ms ease; }
+  .cta .p { background: linear-gradient(135deg, var(--sol-a), #7b3fe4); }
+  .cta .s { background: var(--panel-2); border: 1px solid var(--line-2); }
+  .cta :active { transform: scale(.97); }
+
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+  .card h4 { margin: 0 0 12px; font-size: 13px; color: var(--muted); font-weight: 500; display: flex; justify-content: space-between; }
+  .big { font-size: 32px; font-weight: 650; letter-spacing: -.03em; }
+  .card p { color: var(--text-2); margin: 6px 0 0; font-size: 13px; }
+  .dist { position: relative; height: 34px; margin: 18px 0 4px; }
+  .dist .track { position: absolute; top: 14px; left: 0; right: 0; height: 6px; border-radius: 3px; background: var(--line); }
+  .dist .band { position: absolute; top: 14px; height: 6px; border-radius: 3px; background: rgba(255,99,120,.5); transform-origin: left; animation: band 600ms var(--ease-out) 250ms both; }
+  @keyframes band { from { transform: scaleX(0); } }
+  .dist .med { position: absolute; top: 6px; width: 3px; height: 22px; border-radius: 2px; background: var(--text); }
+  .dist .zero { position: absolute; top: 9px; width: 1px; height: 16px; background: var(--muted); }
+  .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+  .risk li { list-style: none; display: grid; grid-template-columns: 18px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .risk { padding: 0; margin: 0; }
+  .risk li:first-child { border-top: 0; }
+  .risk li span { color: var(--muted); display: block; font-size: 12px; }
+  .risk svg { margin-top: 2px; }
+  .badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(247,185,85,.14); color: var(--warn); }
+  .badge.high { background: rgba(255,99,120,.14); color: var(--down); } .badge.lower { background: rgba(54,211,153,.14); color: var(--up); }
+  footer { color: var(--muted); font-size: 12px; margin-top: 30px; }
+  footer b { color: #8dc63f; font-weight: 500; }
+  @media (hover: hover) and (pointer: fine) {
+    nav a:hover { color: var(--text); }
+    .connect:hover { background: rgba(153,69,255,.24); }
+    .cta button:hover, .cta a:hover { filter: brightness(1.1); }
+  }
+  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } .answer { position: static; } }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; } header { gap: 14px; padding: 0 16px; } nav, .search { display: none; } .connect { margin-left: auto; }
+    aside { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 14px 10px; }
+    .rail { flex-direction: row; overflow-x: auto; gap: 6px; } .rail .ind { display: none; }
+    .rail button { flex: none; width: 190px; } .rail button[aria-current="true"] { background: var(--panel-2); }
+    .duo { grid-template-columns: 1fr; } .stats { grid-template-columns: 1fr 1fr; } main { padding: 20px 16px; } .chips { display: none; } .price { font-size: 36px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stage > *, .rail button { animation: fadeIn 200ms ease forwards; transform: none; }
+    .chart .line { stroke-dashoffset: 0; animation: none; }
+    .rail .ind { transition: none; }
+    .dist .band { animation: none; }
+  }
+  /* Charts are uncovered left to right, line and fill together (a stroke dash misbehaves with non-scaling strokes). */
+  .chart .line { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; } .chart .area { opacity: 1; animation: none; }
+  .chart svg { animation: reveal 700ms var(--ease-in-out, cubic-bezier(0.77, 0, 0.175, 1)) 100ms both; }
+  @keyframes reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @media (prefers-reduced-motion: reduce) { .chart svg { animation: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><i></i>Why did it move?</div>
+  <nav aria-label="Main"><a href="#" aria-current="page">Movers</a><a href="#">Watchlist</a><a href="#">Method</a></nav>
+  <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Paste a Solana mint or search a token</div>
+  <button class="connect">Connect</button>
+</header>
+<div class="layout">
+  <aside>
+    <h2><span>Top movers · 24h</span><span>size × volume</span></h2>
+    <div class="rail" id="rail"><div class="ind" id="ind"></div></div>
+  </aside>
+  <main><div class="crumbs">Movers › <b id="crumb"></b></div><div id="stage"></div>
+    <footer>Data by <b>CoinGecko API</b> · markets, on-chain pools, OHLCV, news and insights · Not financial advice</footer>
+  </main>
+</div>
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+  const { esc, usd, price, pct, sparkPath, kindLabel, riskLabel, shortVerdict, countUp } = P;
+  const { movers } = LT;
+  const rail = document.getElementById('rail');
+  rail.insertAdjacentHTML('beforeend', movers.map((m, i) => `
+    <button data-i="${i}" style="animation-delay:${i * 35}ms" aria-label="${esc(m.symbol)}">
+      <img src="${esc(m.image)}" alt=""><span><b>${esc(m.symbol)}</b><small>${price(m.price)}</small></span>
+      <span class="c ${m.change24h >= 0 ? 'up' : 'down'}">${pct(m.change24h)}</span></button>`).join(''));
+
+  const icon = { ok: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#36d399" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    warn: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f7b955" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01"/></svg>',
+    bad: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff6378" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+    unknown: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8d8d9c" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"/></svg>' };
+
+  function view(m) {
+    const s = sparkPath(m.sparkline7d, 800, 250, 8);
+    const t = m.track?.stats;
+    const lo = -60, hi = 60, pos = (v) => `${((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * 100}%`;
+    const d = m.dex ?? {};
+    const buyShare = d.buys ? d.buys / (d.buys + d.sells) : 0.5;
+    const end = new Date(m.lastUpdated);
+    const days = Array.from({ length: 5 }, (_, k) => new Date(end - (4 - k) * 1.5 * 864e5).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+    return `
+      <div class="title" style="--i:0"><img src="${esc(m.image)}" alt=""><h1>${esc(m.name)}<span>${esc(m.symbol)}</span></h1>
+        <div class="chips">${m.catalyst?.refs?.sector ? `<span class="chip">${esc(m.catalyst.refs.sector.name)}</span>` : ''}<span class="chip ${m.catalyst?.kind === 'venue' ? 'venue' : 'flow'}">${kindLabel(m)}</span></div></div>
+      <div class="grid" style="--i:1">
+        <div>
+          <div class="price" id="price">${price(m.price)}</div>
+          <div class="delta ${m.change24h >= 0 ? 'up' : 'down'}">${m.change24h >= 0 ? '▲' : '▼'} ${pct(m.change24h)} <span>past 24h · SOL ${pct(LT.context.solChange24h)}</span></div>
+          <div class="chart" id="chart">
+            <svg viewBox="0 0 800 250" preserveAspectRatio="none" aria-label="7-day price chart" role="img">
+              <defs><linearGradient id="solgrad" x1="0" x2="1"><stop offset="0" stop-color="#9945ff"/><stop offset="1" stop-color="#14f195"/></linearGradient>
+                <linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#9945ff" stop-opacity=".28"/><stop offset="1" stop-color="#9945ff" stop-opacity="0"/></linearGradient></defs>
+              <path class="area" d="${s.area}" fill="url(#fill)"/><path class="line" d="${s.line}" pathLength="1"/>
+            </svg><div class="x" id="x"></div><div class="tip" id="tip"></div>
+          </div>
+          <div class="axis">${days.map((x) => `<span>${x}</span>`).join('')}</div>
+          <div class="ranges"><button>1D</button><button aria-pressed="true">1W</button><button>1M</button></div>
+          <h3>Stats</h3>
+          <dl class="stats">
+            <div><dt>Market cap</dt><dd>${usd(m.marketCap)}</dd></div>
+            <div><dt>24h volume</dt><dd>${usd(m.volume24h)}</dd></div>
+            <div><dt>Turnover</dt><dd>${Math.round(m.turnover * 100)}%</dd></div>
+            <div><dt>DEX liquidity</dt><dd>${usd(d.liquidity)}</dd></div>
+            <div><dt>DEX trades 24h</dt><dd>${d.buys ? (d.buys + d.sells).toLocaleString() : '—'}</dd></div>
+            <div><dt>Buys vs sells</dt>${d.buys ? `<dd style="font-size:15px">${d.buys.toLocaleString()} / ${d.sells.toLocaleString()}</dd><div class="split"><i style="width:${buyShare * 100}%"></i><em></em></div>` : '<dd style="font-size:15px;color:var(--muted)">No Solana DEX trades</dd>'}</div>
+          </dl>
+          <div class="duo">
+            <div class="card"><h4>What usually happened next <span>${t ? `${t.n} past moves` : ''}</span></h4>
+              ${t ? `<div class="big ${t.median < 0 ? 'down' : 'up'}">${pct(t.median)}</div><p>Median next-24h return after Solana tokens moved ${esc(m.track.label.replace(/^(up|down) /, '$1 '))}. ${Math.round(t.continued)}% kept going.</p>
+                <div class="dist"><div class="track"></div><div class="band" style="left:${pos(t.p25)}; width:calc(${pos(t.p75)} - ${pos(t.p25)})"></div><div class="zero" style="left:${pos(0)}"></div><div class="med" style="left:${pos(t.median)}"></div></div>
+                <div class="scale"><span>${lo}%</span><span>0</span><span>+${hi}%</span></div>` : '<p>Moved under 20%: no past-move bucket to compare.</p>'}
+            </div>
+            <div class="card"><h4>What can hurt you <span class="badge ${m.risk?.level}">${esc(riskLabel[m.risk?.level] ?? '')}</span></h4>
+              <ul class="risk">${(m.risk?.checks ?? []).map((c) => `<li>${icon[c.status] ?? icon.unknown}<div>${esc(c.label)}<span>${esc(c.detail)}</span></div></li>`).join('')}</ul></div>
+          </div>
+        </div>
+        <section class="answer" aria-label="Why it moved">
+          <div class="k"><i></i>WHY IT MOVED</div>
+          <p class="v">${esc(shortVerdict(m))}</p>
+          ${m.catalyst?.timing ? `<p>${esc(m.catalyst.timing)}</p>` : ''}
+          <ul>${(m.explanation?.onchain ?? []).slice(0, 2).concat(m.catalyst?.amplifiers ?? []).slice(0, 3).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+          <div class="src">${(m.catalyst?.checked ?? []).map((x) => `<span>${esc(x)}</span>`).join('')}</div>
+          <div class="cta"><button class="p">Save on-chain</button><a class="s" href="${esc(m.coingeckoUrl)}" target="_blank" rel="noopener">Verify on CoinGecko</a></div>
+        </section>
+      </div>`;
+  }
+
+  function select(i) {
+    const m = movers[i];
+    document.getElementById('crumb').textContent = m.symbol;
+    document.getElementById('ind').style.transform = `translateY(${i * 56}px)`;
+    rail.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', String(+b.dataset.i === i)));
+    const stage = document.getElementById('stage');
+    const fresh = document.createElement('div');
+    fresh.className = 'stage';
+    fresh.innerHTML = view(m);
+    stage.replaceChildren(fresh);
+    const el = document.getElementById('price');
+    el.dataset.value = String(m.price * 0.9);
+    countUp(el, m.price, price);
+    wireChart(m);
+  }
+
+  function wireChart(m) {
+    const chart = document.getElementById('chart');
+    const pts = m.sparkline7d.filter(Number.isFinite);
+    const x = document.getElementById('x'), tip = document.getElementById('tip');
+    chart.addEventListener('pointermove', (e) => {
+      const r = chart.getBoundingClientRect();
+      const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      const idx = Math.round(f * (pts.length - 1));
+      const at = new Date(new Date(m.lastUpdated) - (pts.length - 1 - idx) * 3600e3);
+      x.style.left = `${f * 100}%`; tip.style.left = `${f * 100}%`;
+      tip.textContent = `${price(pts[idx])} · ${at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${at.toUTCString().slice(17, 22)}`;
+    });
+  }
+
+  rail.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) select(+b.dataset.i); });
+  select(0);
+</script>
+</body>
+</html>

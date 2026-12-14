@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype 5 · Bento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060912; --tile: rgba(255,255,255,.035); --tile-2: rgba(255,255,255,.06); --line: rgba(255,255,255,.08); --line-2: rgba(255,255,255,.14);
+    --text: #eef1f8; --text-2: #b8bfd0; --muted: #8790a6;
+    --up: #34d399; --down: #fb7185; --warn: #fbbf24; --blue: #60a5fa; --violet: #a78bfa;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--text); font: 14px/1.5 'Inter', system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+    background: radial-gradient(900px 520px at 0% 0%, rgba(59,130,246,.18), transparent 60%), radial-gradient(700px 500px at 100% 0%, rgba(139,92,246,.14), transparent 60%), var(--bg); min-height: 100vh; }
+  .disp { font-family: 'Space Grotesk', 'Inter', sans-serif; letter-spacing: -.02em; }
+  header { max-width: 1360px; margin: 0 auto; display: flex; align-items: center; gap: 16px; padding: 20px 28px; }
+  .logo { display: flex; gap: 10px; align-items: center; font-weight: 600; }
+  .logo i { width: 30px; height: 30px; border-radius: 10px; background: linear-gradient(135deg, #3b82f6, #8b5cf6); display: grid; place-items: center; }
+  .pills { display: flex; gap: 6px; background: var(--tile); border: 1px solid var(--line); padding: 4px; border-radius: 12px; margin-left: 18px; }
+  .pills button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 9px; color: var(--muted); font-weight: 500; font-size: 13px; transition: color 150ms ease, background-color 150ms ease; }
+  .pills button[aria-pressed="true"] { background: var(--tile-2); color: var(--text); }
+  .grow { flex: 1; }
+  .btn { all: unset; cursor: pointer; padding: 9px 15px; border-radius: 11px; font-weight: 600; font-size: 13px; background: #fff; color: #060912; transition: transform 140ms var(--ease-out), opacity 150ms ease; text-align: center; }
+  .btn.ghost { background: var(--tile-2); color: var(--text); border: 1px solid var(--line-2); }
+  .btn:active { transform: scale(.97); }
+
+  .grid { max-width: 1360px; margin: 0 auto; padding: 8px 28px 48px; display: grid; grid-template-columns: 300px repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(150px, auto); gap: 14px; }
+  .t { background: var(--tile); border: 1px solid var(--line); border-radius: 22px; padding: 20px; position: relative; overflow: hidden; backdrop-filter: blur(6px); opacity: 0; transform: translateY(10px) scale(.985); animation: tile 460ms var(--ease-out) forwards; }
+  @keyframes tile { to { opacity: 1; transform: none; } }
+  .t h2 { margin: 0 0 12px; font-size: 12px; font-weight: 500; color: var(--muted); display: flex; justify-content: space-between; align-items: center; text-transform: uppercase; letter-spacing: .07em; }
+  .swap { animation: swap 280ms var(--ease-out); }
+  @keyframes swap { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+  .movers { grid-row: span 4; padding: 14px; }
+  .movers h2 { padding: 6px 6px 0; }
+  .ml { position: relative; }
+  .ml .ind { position: absolute; left: 0; right: 0; top: 0; height: 58px; border-radius: 14px; background: var(--tile-2); border: 1px solid var(--line-2); transition: transform 280ms var(--ease-in-out); }
+  .ml button { all: unset; position: relative; cursor: pointer; display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; height: 58px; width: 100%; padding: 0 10px; box-sizing: border-box; border-radius: 14px; }
+  .ml img { width: 32px; height: 32px; border-radius: 50%; }
+  .ml b { display: block; font-weight: 600; }
+  .ml small { color: var(--muted); font-size: 12px; }
+  .ml .c { font-weight: 600; font-size: 13px; }
+  .up { color: var(--up); } .down { color: var(--down); }
+
+  .hero { grid-column: span 2; grid-row: span 2; display: flex; flex-direction: column; }
+  .hero .id { display: flex; align-items: center; gap: 12px; }
+  .hero .id img { width: 44px; height: 44px; border-radius: 50%; }
+  .hero .id b { font-size: 20px; display: block; line-height: 1.1; }
+  .hero .id small { color: var(--muted); }
+  .hero .chg { font-size: 64px; font-weight: 700; line-height: 1; margin: 20px 0 4px; }
+  .hero .sub { color: var(--text-2); }
+  .hero svg { width: calc(100% + 40px); margin: auto -20px -20px; height: 170px; display: block; }
+  .hero path.l { fill: none; stroke-width: 2.2; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1100ms var(--ease-out) 200ms forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+
+  .verdict { grid-row: span 2; display: flex; flex-direction: column; }
+  .verdict .badge { align-self: flex-start; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgba(96,165,250,.14); color: var(--blue); margin-bottom: 14px; }
+  .verdict .badge.venue { background: rgba(251,191,36,.14); color: var(--warn); }
+  .verdict p.v { font-size: 18px; line-height: 1.4; margin: 0 0 12px; font-weight: 500; }
+  .verdict p { color: var(--text-2); margin: 0 0 10px; font-size: 13px; }
+  .verdict .acts { margin-top: auto; display: grid; gap: 8px; }
+
+  .gauge { display: flex; align-items: center; gap: 18px; }
+  .ring { width: 108px; height: 108px; flex: none; position: relative; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring circle.v { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 900ms var(--ease-out); }
+  .ring span { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-size: 22px; font-weight: 700; line-height: 1; }
+  .ring span small { display: block; font-size: 10px; color: var(--muted); font-weight: 500; font-family: 'Inter'; letter-spacing: 0; margin-top: 3px; }
+  .kv { display: grid; gap: 6px; font-size: 13px; color: var(--text-2); }
+  .kv b { color: var(--text); font-weight: 600; }
+  .big { font-size: 38px; font-weight: 700; line-height: 1; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+
+  .flow .bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin: 14px 0 10px; background: var(--tile-2); }
+  .flow .bar i { background: var(--up); transform-origin: left; animation: grow 700ms var(--ease-out) 250ms both; }
+  .flow .bar em { flex: 1; background: var(--down); opacity: .75; }
+  @keyframes grow { from { transform: scaleX(0); } }
+  .flow .legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+  .risk { grid-column: span 3; }
+  .cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .cell { border-radius: 14px; padding: 12px; background: var(--tile); border: 1px solid var(--line); opacity: 0; animation: tile 360ms var(--ease-out) forwards; }
+  .cell b { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  .cell b::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--up); box-shadow: 0 0 10px var(--up); }
+  .cell.warn b::before { background: var(--warn); box-shadow: 0 0 10px var(--warn); } .cell.bad b::before { background: var(--down); box-shadow: 0 0 10px var(--down); } .cell.unknown b::before { background: var(--muted); box-shadow: none; }
+  .cell span { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .lvl { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: rgba(251,191,36,.14); color: var(--warn); letter-spacing: 0; text-transform: none; }
+  .lvl.high { background: rgba(251,113,133,.14); color: var(--down); } .lvl.lower { background: rgba(52,211,153,.14); color: var(--up); }
+
+  .market .rows { display: grid; gap: 12px; margin-top: 6px; }
+  .market .r { display: grid; grid-template-columns: 96px 1fr 58px; align-items: center; gap: 10px; font-size: 13px; color: var(--text-2); }
+  .market .track { height: 8px; border-radius: 4px; background: var(--tile-2); position: relative; }
+  .market .track i { position: absolute; top: 0; bottom: 0; left: 50%; border-radius: 4px; transform-origin: left; animation: grow 700ms var(--ease-out) 300ms both; }
+  .market .r b { text-align: right; font-weight: 600; color: var(--text); }
+  .credit { grid-column: 2 / -1; color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; padding: 2px 4px; }
+  .credit b { color: #8dc63f; font-weight: 500; }
+  @media (hover: hover) and (pointer: fine) {
+    .pills button:hover { color: var(--text); }
+    .btn:hover { opacity: .92; }
+  }
+  @media (max-width: 1150px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .movers { grid-row: auto; grid-column: span 2; } .credit { grid-column: 1 / -1; } }
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } .hero, .risk, .movers { grid-column: auto; } .cells { grid-template-columns: 1fr 1fr; } .pills { display: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .t, .cell, .swap { animation: fade 200ms ease forwards; transform: none; }
+    .hero path.l { animation: none; stroke-dashoffset: 0; }
+    .ring circle.v, .ml .ind { transition: none; }
+    .flow .bar i, .market .track i { animation: none; }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  }
+  /* Charts are uncovered left to right, line and fill together (a stroke dash misbehaves with non-scaling strokes). */
+  .hero path.l { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
+  .hero svg { animation: reveal 700ms var(--ease-in-out, cubic-bezier(0.77, 0, 0.175, 1)) 100ms both; }
+  @keyframes reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @media (prefers-reduced-motion: reduce) { .hero svg { animation: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/></svg></i><span class="disp">Why did it move?</span></div>
+  <div class="pills" role="group" aria-label="View"><button aria-pressed="true">Movers</button><button aria-pressed="false">Watchlist</button><button aria-pressed="false">Method</button></div>
+  <div class="grow"></div>
+  <button class="btn ghost">Connect wallet</button>
+</header>
+<div class="grid" id="grid">
+  <section class="t movers" style="animation-delay:0ms"><h2>Top movers <span>24h</span></h2><div class="ml" id="ml"><div class="ind" id="ind"></div></div></section>
+  <section class="t hero" id="hero" style="animation-delay:60ms"></section>
+  <section class="t verdict" id="verdict" style="animation-delay:120ms"></section>
+  <section class="t next" id="next" style="animation-delay:180ms"></section>
+  <section class="t flow" id="flow" style="animation-delay:220ms"></section>
+  <section class="t market" id="market" style="animation-delay:260ms"></section>
+  <section class="t risk" id="risk" style="animation-delay:300ms"></section>
+  <div class="credit"><span>Data by <b>CoinGecko API</b> · markets, on-chain pools, OHLCV, news and insights</span><span>Not financial advice</span></div>
+</div>
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+  const { esc, usd, price, pct, sparkPath, kindLabel, riskLabel, shortVerdict } = P;
+  const { movers, context } = LT;
+  const ml = document.getElementById('ml');
+  ml.insertAdjacentHTML('beforeend', movers.map((m, i) => `<button data-i="${i}"><img src="${esc(m.image)}" alt=""><span><b>${esc(m.symbol)}</b><small>${price(m.price)}</small></span><span class="c ${m.change24h >= 0 ? 'up' : 'down'}">${pct(m.change24h)}</span></button>`).join(''));
+
+  const fill = (id, html) => { const el = document.getElementById(id); el.innerHTML = `<div class="swap" style="display:contents">${html}</div>`; };
+
+  function select(i) {
+    const m = movers[i];
+    const t = m.track?.stats;
+    const d = m.dex ?? {};
+    document.getElementById('ind').style.transform = `translateY(${i * 58}px)`;
+    ml.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', String(+b.dataset.i === i)));
+    const s = sparkPath(m.sparkline7d, 600, 170, 10);
+    const col = m.change24h >= 0 ? '#34d399' : '#fb7185';
+
+    document.getElementById('hero').innerHTML = `<div class="swap" style="display:flex;flex-direction:column;height:100%">
+      <h2>Move · 24h <span>${esc(m.catalyst?.refs?.sector?.name ?? '')}</span></h2>
+      <div class="id"><img src="${esc(m.image)}" alt=""><div><b class="disp">${esc(m.name)}</b><small>${esc(m.symbol)} · ${price(m.price)}</small></div></div>
+      <div class="chg disp ${m.change24h >= 0 ? 'up' : 'down'}">${pct(m.change24h)}</div>
+      <div class="sub">${usd(m.volume24h)} traded · ${Math.round(m.turnover * 100)}% of its ${usd(m.marketCap)} market cap</div>
+      <svg viewBox="0 0 600 170" preserveAspectRatio="none" aria-label="7-day price" role="img"><defs><linearGradient id="hg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".25"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+        <path d="${s.area}" fill="url(#hg)"/><path class="l" d="${s.line}" pathLength="1" stroke="${col}" vector-effect="non-scaling-stroke"/></svg></div>`;
+
+    document.getElementById('verdict').innerHTML = `<div class="swap" style="display:flex;flex-direction:column;height:100%">
+      <h2>Why it moved</h2><span class="badge ${m.catalyst?.kind === 'venue' ? 'venue' : ''}">${kindLabel(m)}</span>
+      <p class="v">${esc(shortVerdict(m))}</p>${m.catalyst?.timing ? `<p>${esc(m.catalyst.timing)}</p>` : ''}
+      ${(m.catalyst?.amplifiers ?? []).slice(0, 1).map((a) => `<p>${esc(a)}</p>`).join('')}
+      <div class="acts"><button class="btn">Save on-chain</button><a class="btn ghost" href="${esc(m.coingeckoUrl)}" target="_blank" rel="noopener">Verify on CoinGecko</a></div></div>`;
+
+    const kept = t ? Math.round(t.continued) : 0;
+    document.getElementById('next').innerHTML = `<div class="swap"><h2>Next 24h, historically <span>${t ? `${t.n} moves` : ''}</span></h2>
+      ${t ? `<div class="gauge"><div class="ring"><svg width="108" height="108" viewBox="0 0 108 108" aria-hidden="true"><circle cx="54" cy="54" r="46" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"/><circle class="v" cx="54" cy="54" r="46" fill="none" stroke="#34d399" stroke-width="10" stroke-linecap="round" pathLength="1" id="ringv"/></svg><span class="disp"><div>${kept}%<small>kept going</small></div></span></div>
+        <div class="kv"><div>Median <b class="${t.median < 0 ? 'down' : 'up'}">${pct(t.median)}</b></div><div>Middle half <b>${pct(t.p25, 0)} to ${pct(t.p75, 0)}</b></div><div>Any day <b>${pct(m.track.baseline.median)}</b></div></div></div>`
+        : '<div class="note">Moved under 20%, so there is no past-move group to compare.</div>'}</div>`;
+    requestAnimationFrame(() => requestAnimationFrame(() => { const r = document.getElementById('ringv'); if (r) r.style.strokeDashoffset = String(1 - kept / 100); }));
+
+    const share = d.buys ? d.buys / (d.buys + d.sells) : 0;
+    document.getElementById('flow').innerHTML = `<div class="swap"><h2>On-chain flow</h2>
+      ${d.buys ? `<div class="big disp">${(d.buys + d.sells).toLocaleString()}</div><div class="note">Solana DEX trades in 24h · liquidity ${usd(d.liquidity)}</div>
+        <div class="bar"><i style="width:${share * 100}%"></i><em></em></div><div class="legend"><span class="up">${d.buys.toLocaleString()} buys</span><span class="down">${d.sells.toLocaleString()} sells</span></div>`
+        : '<div class="big disp">Off-chain</div><div class="note">No Solana DEX trades: the volume was on centralized exchanges.</div>'}</div>`;
+
+    const scale = (v) => Math.max(-50, Math.min(50, v));
+    const bar = (v, c) => `<div class="track"><i style="background:${c}; width:${Math.abs(scale(v))}%; ${v < 0 ? `transform:translateX(-100%)` : ''}"></i></div>`;
+    document.getElementById('market').innerHTML = `<div class="swap"><h2>Against the market</h2><div class="rows">
+      <div class="r"><span>${esc(m.symbol)}</span>${bar(m.change24h, m.change24h >= 0 ? '#34d399' : '#fb7185')}<b>${pct(m.change24h, 0)}</b></div>
+      <div class="r"><span>SOL</span>${bar(context.solChange24h * 10, '#60a5fa')}<b>${pct(context.solChange24h)}</b></div>
+      <div class="r"><span>Median token</span>${bar(context.medianChange24h * 10, '#a78bfa')}<b>${pct(context.medianChange24h)}</b></div></div>
+      <div class="note">Bars capped at ±50%; SOL and median drawn at 10× so they show.</div></div>`;
+
+    document.getElementById('risk').innerHTML = `<div class="swap"><h2>What can hurt you <span class="lvl ${m.risk?.level}">${esc(riskLabel[m.risk?.level] ?? '')}</span></h2>
+      <div class="cells">${(m.risk?.checks ?? []).map((c, k) => `<div class="cell ${c.status}" style="animation-delay:${k * 40}ms"><b>${esc(c.label)}</b><span>${esc(c.detail)}</span></div>`).join('')}</div></div>`;
+  }
+
+  ml.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) select(+b.dataset.i); });
+  select(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why did it move? · 5 prototypes</title>
+<style>
+  :root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr; background: #0b0b0d; color: #ececef; font: 14px/1.4 system-ui, -apple-system, sans-serif; }
+  nav { display: flex; align-items: center; gap: 6px; padding: 10px 16px; border-bottom: 1px solid #222; overflow-x: auto; }
+  nav strong { margin-right: 14px; white-space: nowrap; }
+  nav button { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 9px; color: #9a9aa3; white-space: nowrap; transition: color 150ms ease, background-color 150ms ease; }
+  nav button[aria-pressed="true"] { background: #1d1d22; color: #fff; }
+  nav button small { color: #6f6f78; margin-left: 6px; }
+  iframe { width: 100%; height: 100%; border: 0; background: #fff; opacity: 1; transition: opacity 180ms var(--ease-out); }
+  iframe.load { opacity: 0; }
+  @media (hover: hover) and (pointer: fine) { nav button:hover { color: #fff; } }
+  @media (prefers-reduced-motion: reduce) { iframe { transition: none; } }
+</style>
+</head>
+<body>
+<nav aria-label="Prototypes">
+  <strong>Why did it move? · prototypes</strong>
+  <button data-src="1-terminal.html" aria-pressed="true">1 · Terminal<small>Fey</small></button>
+  <button data-src="2-explorer.html" aria-pressed="false">2 · Explorer<small>Uniswap</small></button>
+  <button data-src="3-daylight.html" aria-pressed="false">3 · Daylight<small>Kraken, Copilot</small></button>
+  <button data-src="4-ask.html" aria-pressed="false">4 · Ask<small>Perplexity Finance</small></button>
+  <button data-src="5-bento.html" aria-pressed="false">5 · Bento<small>Revolut, Braintrust</small></button>
+</nav>
+<iframe id="f" src="1-terminal.html" title="Prototype"></iframe>
+<script>
+  const f = document.getElementById('f');
+  const pick = (b) => {
+    document.querySelectorAll('nav button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    f.classList.add('load');
+    setTimeout(() => { f.src = b.dataset.src; }, 120);
+    history.replaceState(null, '', `#${b.dataset.src.split('-')[0]}`);
+  };
+  f.addEventListener('load', () => f.classList.remove('load'));
+  document.querySelector('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) pick(b); });
+  const start = document.querySelector(`nav button[data-src^="${location.hash.slice(1)}-"]`);
+  if (start && location.hash) pick(start);
+</script>
+</body>
+</html>
