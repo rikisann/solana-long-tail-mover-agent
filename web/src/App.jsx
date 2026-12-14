@@ -42,6 +42,7 @@ export default function App() {
                 {selected && (
                   <div ref={cardRef} className="card-anchor">
                     <TokenCard
+                      key={selected.id}
                       token={selected}
                       rank={list.indexOf(selected) + 1}
                       saved={savedIds.has(selected.id)}

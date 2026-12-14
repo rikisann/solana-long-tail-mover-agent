@@ -17,7 +17,7 @@ export default function MoverList({ movers, selectedId, savedIds, onSelect }) {
       </div>
       <ol className="mover-list" aria-label="Top movers by mover score">
         {movers.map((token, index) => (
-          <li key={token.id}>
+          <li key={token.id} className="mover-item" style={{ '--i': index }}>
             <button
               type="button"
               className={token.id === selectedId ? 'mover-row selected' : 'mover-row'}

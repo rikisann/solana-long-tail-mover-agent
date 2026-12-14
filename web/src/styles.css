@@ -18,6 +18,8 @@
   --gecko: #8dc63f;
   --radius: 16px;
   --radius-sm: 10px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: dark;
 }
@@ -1417,4 +1419,95 @@ main {
   .check-detail {
     grid-column: 2;
   }
+}
+
+/* Motion: entrances bridge content that would otherwise pop in; presses confirm a tap.
+   Transform and opacity only, ease-out, nothing on keyboard-driven or decorative-only paths. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes settle {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes live {
+  0% { box-shadow: 0 0 0 0 rgba(47, 212, 138, 0.5); }
+  70%, 100% { box-shadow: 0 0 0 6px rgba(47, 212, 138, 0); }
+}
+
+.mover-item {
+  animation: rise 320ms var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 35ms);
+}
+
+/* Sparklines are uncovered left to right at an even pace, line and fill together,
+   so a late spike lands on time. clip-path, not a stroke dash: the stroke doesn't scale. */
+@keyframes reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.sparkline {
+  animation: reveal 650ms var(--ease-in-out) 80ms both;
+}
+
+/* A new token's card settles in, top section first. Quick: picking tokens is frequent. */
+.card > * {
+  animation: settle 240ms var(--ease-out) both;
+}
+.card > :nth-child(2) { animation-delay: 25ms; }
+.card > :nth-child(3) { animation-delay: 50ms; }
+.card > :nth-child(4) { animation-delay: 75ms; }
+.card > :nth-child(5) { animation-delay: 100ms; }
+.card > :nth-child(n + 6) { animation-delay: 125ms; }
+
+.watch-grid > * {
+  animation: rise 320ms var(--ease-out) both;
+}
+.watch-grid > :nth-child(2) { animation-delay: 50ms; }
+.watch-grid > :nth-child(3) { animation-delay: 100ms; }
+.watch-grid > :nth-child(n + 4) { animation-delay: 150ms; }
+
+.range-dot {
+  animation: fade-in 300ms var(--ease-out) 200ms both;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--up);
+  vertical-align: 1px;
+  animation: live 2.4s var(--ease-out) infinite;
+}
+
+.mover-row,
+.tab,
+button.ghost {
+  transition-property: background-color, border-color, color, transform;
+  transition-duration: 150ms;
+  transition-timing-function: ease;
+}
+.mover-row:active { transform: scale(0.99); }
+.tab:active,
+button.ghost:active:not(:disabled) { transform: scale(0.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mover-item,
+  .card > *,
+  .watch-grid > * {
+    animation: fade-in 200ms ease both;
+    animation-delay: 0ms;
+  }
+  .sparkline { animation: fade-in 200ms ease both; }
+  .live-dot { animation: none; }
+  .mover-row:active,
+  .tab:active,
+  button.ghost:active { transform: none; }
 }

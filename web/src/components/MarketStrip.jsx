@@ -21,7 +21,7 @@ export default function MarketStrip({ report, loading, onRefresh }) {
       <Stat label="SOL 24h" value={pct(context?.solChange24h)} tone={tone(context?.solChange24h)} />
       <Stat label="Ecosystem median" value={pct(context?.medianChange24h)} tone={tone(context?.medianChange24h)} />
       <Stat label="Tokens scanned" value={context?.sampleSize ?? '—'} />
-      <Stat label="Updated" value={updated} />
+      <Stat label={<><span className="live-dot" aria-hidden="true" />Updated</>} value={updated} />
       <div className="strip-end">
         <CoinGeckoCredit compact />
         <button type="button" className="ghost" onClick={onRefresh} disabled={loading}>
