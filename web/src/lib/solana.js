@@ -89,12 +89,58 @@ function signedBy(parsed, owner) {
  * wallet did not sign itself (anyone can send a memo that mentions an address).
  */
 export async function loadWatchlist(connection, publicKey) {
-  const infos = await connection.getSignaturesForAddress(publicKey, { limit: HISTORY_LIMIT }, 'confirmed');
+  const infos = await withBackoff(() => connection.getSignaturesForAddress(publicKey, { limit: HISTORY_LIMIT }, 'confirmed'));
   const candidates = infos.filter(hasWatchMemo).slice(0, MAX_VERIFIED);
   if (candidates.length === 0) return [];
-  const parsed = await connection.getParsedTransactions(
-    candidates.map((info) => info.signature),
-    { commitment: 'confirmed', maxSupportedTransactionVersion: 0 },
-  );
-  return parseWatchlist(candidates.filter((_, index) => signedBy(parsed[index], publicKey)));
+  const owner = publicKey.toBase58();
+  const known = readVerified(owner);
+  const unknown = candidates.filter((info) => !(info.signature in known));
+  for (let i = 0; i < unknown.length; i += TX_CHUNK) {
+    const chunk = unknown.slice(i, i + TX_CHUNK).map((info) => info.signature);
+    const parsed = await withBackoff(() => connection.getParsedTransactions(chunk, { commitment: 'confirmed', maxSupportedTransactionVersion: 0 }));
+    // A transaction not found yet is left unknown, so it is checked again next time.
+    chunk.forEach((signature, index) => {
+      if (parsed[index]) known[signature] = signedBy(parsed[index], publicKey);
+    });
+  }
+  writeVerified(owner, known);
+  return parseWatchlist(candidates.filter((info) => known[info.signature] === true));
+}
+
+// A confirmed transaction never changes, so each one is verified once and the
+// result kept in this browser. Only the signer check is cached: the list itself
+// is always rebuilt from the chain.
+const verifiedKey = (owner) => `longtail:verified:${CLUSTER}:${owner}`;
+
+function readVerified(owner) {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(verifiedKey(owner)) ?? '{}');
+    return value && typeof value === 'object' ? { ...value } : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeVerified(owner, known) {
+  try {
+    window.localStorage.setItem(verifiedKey(owner), JSON.stringify(known));
+  } catch {
+    // Storage full or blocked: verification just runs again next time.
+  }
+}
+
+// Public RPCs reject big bursts of one method, so transactions are read a few at a time.
+const TX_CHUNK = 5;
+const BACKOFF_MS = [1000, 2500, 5000, 9000];
+const isRateLimited = (error) => /429|too many requests/i.test(String(error?.message ?? error));
+
+async function withBackoff(task) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await task();
+    } catch (error) {
+      if (!isRateLimited(error) || attempt >= BACKOFF_MS.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, BACKOFF_MS[attempt]));
+    }
+  }
 }

@@ -1,11 +1,11 @@
 // Voiceover, built from the same movers snapshot the recording serves, so the
 // voice and the screen always say the same numbers.
 export const VOICE = 'en-US-AndrewNeural';
-export const RATE = '+6%';
+export const RATE = '+10%';
 
 const words = (value) => Math.round(Math.abs(value)).toLocaleString('en-US');
 const pct = (value) => `${words(value)} percent`;
-const signedPct = (value) => `${value < 0 ? 'minus ' : value > 0 ? 'plus ' : ''}${pct(value)}`;
+const signedPct = (value) => (Math.abs(value) < 0.5 ? 'flat' : `${value < 0 ? 'minus ' : 'plus '}${pct(value)}`);
 const money = (value) => {
   if (value >= 1e9) return `${(value / 1e9).toFixed(1).replace(/\.0$/, '')} billion dollars`;
   if (value >= 1e6) return `${Math.round(value / 1e6)} million dollars`;
@@ -71,7 +71,7 @@ export function buildScenes(snapshot, { cluster = 'mainnet-beta' } = {}) {
     },
     {
       id: 'market',
-      text: `First, the backdrop. SOL is ${signedPct(context.solChange24h ?? 0)} and the median Solana token is ${signedPct(context.medianChange24h ?? 0)}, so the big moves on this list are about the tokens themselves.`,
+      text: `First, the backdrop. SOL is ${signedPct(context.solChange24h ?? 0)} today, and the median Solana token is ${signedPct(context.medianChange24h ?? 0)}. So the big moves on this list are about the tokens themselves.`,
     },
     {
       id: 'why',

@@ -188,9 +188,20 @@ async function record(scenes, voice, data) {
   if (!signature) throw new Error(`Save failed: ${await page.locator('.save-error').textContent()}`);
   // Same tab, so the screencast and overlay carry over; captions start once it has loaded.
   await page.goto(signature, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/memo/i).first().waitFor({ timeout: 30000 }).catch(() => {});
+  const memo = page.getByText(/longtail:watch:v1/).first();
+  const found = await memo.waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+  if (found) {
+    await memo.evaluate((el) => {
+      const box = el.closest('tr') ?? el;
+      box.id = 'demo-memo';
+      box.scrollIntoView({ block: 'center' });
+    });
+    await sleep(400);
+  }
   await d.scene('explorer', async () => {
-    await d.moveTo(page.getByText(/longtail:watch:v1/).first()).catch(() => {});
+    if (!found) return;
+    await d.moveTo(memo);
+    await d.demo('ring', '#demo-memo');
   });
   await page.goto(APP, { waitUntil: 'networkidle' });
   await page.locator('.tabs button', { hasText: 'Watchlist' }).waitFor();

@@ -64,7 +64,17 @@ export async function renderVoice(scenes, { voice, rate, outDir }) {
   for (const scene of scenes) {
     const audio = join(outDir, `${scene.id}.mp3`);
     const subs = join(outDir, `${scene.id}.srt`);
-    await run(EDGE_TTS, ['--voice', voice, `--rate=${rate}`, '--text', scene.text, '--write-media', audio, '--write-subtitles', subs]);
+    const args = ['--voice', voice, `--rate=${rate}`, '--text', scene.text, '--write-media', audio, '--write-subtitles', subs];
+    // The voice service drops connections now and then: retry with a pause.
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await run(EDGE_TTS, args);
+        break;
+      } catch (error) {
+        if (attempt >= 4) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 5000 * (attempt + 1)));
+      }
+    }
     result[scene.id] = { audio, duration: await duration(audio), cues: captionCues(parseSrt(readFileSync(subs, 'utf8'))) };
   }
   return result;
