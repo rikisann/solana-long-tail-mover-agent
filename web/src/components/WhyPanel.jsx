@@ -25,10 +25,10 @@ function Timeline({ entries }) {
   if (!entries?.length) return null;
   return (
     <ol className="timeline" aria-label="Evidence timeline">
-      {entries.map((entry) => {
+      {entries.map((entry, index) => {
         const url = safeUrl(entry.url);
         return (
-          <li key={`${entry.at}-${entry.label}`} className={`t-${entry.role}`}>
+          <li key={`${index}-${entry.at}`} className={`t-${entry.role}`}>
             <span className="t-dot" aria-hidden="true" />
             <div className="t-body">
               <div className="t-meta">

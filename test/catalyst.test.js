@@ -93,7 +93,7 @@ test('a fresh pump.fun pool is a launch catalyst', () => {
 test('sector moves count only when the token is a small part of the sector', () => {
   const small = linkCatalysts({ coin: coin({ price_change_percentage_24h: 30 }), sector: { name: 'Christmas Themed', change: 20, marketCap: 50_000_000 }, now: NOW });
   assert.equal(small.kind, 'sector');
-  assert.equal(small.confidence, 'strong');
+  assert.equal(small.confidence, 'possible', 'a sector tailwind is never strong evidence');
   const dominant = linkCatalysts({ coin: coin({ price_change_percentage_24h: 30 }), sector: { name: 'Tiny', change: 20, marketCap: 2_000_000 }, now: NOW });
   assert.notEqual(dominant.kind, 'sector');
 });
@@ -137,4 +137,28 @@ test('tokenProfile reads holders and graduation from token info', async () => {
   const profile = tokenProfile({ data: { attributes: { holders: { count: 8509, distribution_percentage: { top_10: '57.88' } }, launchpad_details: { completed: true, completed_at: '2025-12-18T17:58:34.000Z' } } } });
   assert.deepEqual(profile, { holders: 8509, top10Share: 0.5788, graduatedAt: '2025-12-18T17:58:34.000Z' });
   assert.equal(tokenProfile({}), null);
+});
+
+test('review fixes: no overclaiming on edge cases', () => {
+  const breakAt = NOW - 6 * HOUR;
+  const timing = moveTiming(candles(breakAt), 60, NOW);
+  // "hackathon" is not a hack; negated headlines carry no direction.
+  assert.equal(headlineDirection('TKN wins Colosseum hackathon'), 0);
+  assert.equal(headlineDirection('Team denies TKN exploit rumor'), 0);
+  // A story 8h before the leg is only a possible cause, even with a spike.
+  const early = linkCatalysts({ coin: coin(), timing, news: [{ title: 'TKN surges on listing news', posted_at: iso(breakAt - 8 * HOUR), source_name: 'Desk', url: 'https://example.com/e' }], now: NOW });
+  assert.equal(early.confidence, 'possible');
+  assert.equal(early.timeline.find((entry) => entry.type === 'news').role, 'cause');
+  // A fresh pool never explains a drop.
+  const dex = { address: 'x', pools: [{ name: 'TKN / SOL', dex: 'Raydium', createdAt: iso(breakAt - HOUR), volumeShare: 1 }] };
+  assert.notEqual(linkCatalysts({ coin: coin({ price_change_percentage_24h: -40 }), dex, now: NOW }).kind, 'launch');
+  // Failed news + insights must not read as "no published catalyst".
+  const unchecked = linkCatalysts({ coin: coin(), timing, unavailable: ['news', 'insights'], now: NOW });
+  assert.equal(unchecked.kind, 'unchecked');
+  assert.match(unchecked.verdict, /could not be checked/);
+  assert.ok(!unchecked.checked.includes('CoinGecko news'));
+  // Null items and junk do not crash the linker.
+  assert.doesNotThrow(() => linkCatalysts({ coin: coin(), news: [null, 7, { title: null }], insights: null, now: NOW }));
+  // A tiny leg on a big day is noise, not the move.
+  assert.equal(moveTiming(candles(breakAt), 900, NOW), null);
 });

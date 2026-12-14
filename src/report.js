@@ -6,6 +6,9 @@ import { fetchDexActivityMany } from './onchain.js';
 
 export const SOURCE = { name: 'CoinGecko', url: 'https://www.coingecko.com' };
 
+// Watchlist ids come from the user, so fewer catalyst lookups per request.
+const WATCHLIST_CATALYSTS = 8;
+
 const finiteOrNull = (value) => (Number.isFinite(value) ? value : null);
 
 function dexView(dex) {
@@ -78,7 +81,7 @@ export async function buildMoversReport({ limit = 10, client = coingeckoClient()
 export async function buildTokensReport(ids, context, { client = coingeckoClient() } = {}) {
   const coins = await fetchMarketsByIds(ids, { client, sparkline: true });
   const dex = await dexFor(coins, client);
-  const catalysts = await catalystsFor(coins, dex, client);
+  const catalysts = await catalystsFor(coins, dex, client, WATCHLIST_CATALYSTS);
   return {
     source: SOURCE,
     generatedAt: new Date().toISOString(),

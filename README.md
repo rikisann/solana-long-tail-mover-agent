@@ -6,6 +6,12 @@ Solana tokens move double digits in a day and the reason is buried in raw charts
 
 Built for the Solana Long Tail hackathon (Superteam × CoinGecko API), AI Agents track.
 
+| Movers and the agent's verdict | Why it moved: evidence and confidence |
+|---|---|
+| ![Mover list](docs/screenshots/1-movers.png) | ![Why it moved panel](docs/screenshots/2-why-it-moved.png) |
+| **A move driven by centralized exchanges** | **On-chain DEX evidence** |
+| ![CEX-driven move](docs/screenshots/3-cex-driven-move.png) | ![On-chain evidence](docs/screenshots/4-onchain-evidence.png) |
+
 ## What it does
 
 1. **Mover list.** Pulls up to 1,000 Solana-ecosystem tokens (500 on the free API) from CoinGecko `/coins/markets?category=solana-ecosystem`, drops stablecoins, wrapped majors, staked SOL and tokenized funds, and ranks the rest by *mover score* = |24h % change| × log10(volume / $100K). Tokens under $500K daily volume are skipped as noise.

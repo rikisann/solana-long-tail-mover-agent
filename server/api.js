@@ -1,10 +1,12 @@
 import { buildMoversReport, buildTokensReport } from '../src/report.js';
-import { handleRpc } from './rpc.js';
+import { clientIp, handleRpc, takeBudget } from './rpc.js';
 
 const CACHE_TTL_MS = 60_000;
 const CACHE_MAX_ENTRIES = 200;
 const MAX_IDS = 50;
 const ID_PATTERN = /^[a-z0-9-]{1,100}$/;
+// /api/tokens spends paid CoinGecko calls on user-chosen ids: budget it per IP.
+const TOKENS_REQUEST_COST = 10;
 
 const cache = new Map();
 
@@ -72,6 +74,7 @@ export async function handleApi(req, res) {
     } else if (url.pathname === '/api/tokens') {
       const { ids, error } = parseIds(url.searchParams.get('ids'));
       if (error) send(res, 400, { error });
+      else if (!takeBudget(`tokens:${clientIp(req)}`, TOKENS_REQUEST_COST)) send(res, 429, { error: 'Too many requests. Try again in a minute.' });
       else send(res, 200, await getTokens(ids));
     } else {
       send(res, 404, { error: 'Not found' });

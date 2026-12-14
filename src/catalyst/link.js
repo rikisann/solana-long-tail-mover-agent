@@ -7,6 +7,7 @@ import { headlineDirection, mentionStrength } from './match.js';
 const HOUR = 60 * 60 * 1000;
 const LEAD_WINDOW_MS = 12 * HOUR; // a story up to 12h before the move can be its cause
 const LEAD_GRACE_MS = 30 * 60 * 1000; // or break as the move starts
+const STRONG_LEAD_MS = 2 * HOUR; // 'strong' needs the story shortly before the leg
 const NEWS_LOOKBACK_MS = 48 * HOUR;
 const INSIGHT_LOOKBACK_MS = 72 * HOUR;
 const LAUNCH_WINDOW_MS = 72 * HOUR;
@@ -35,17 +36,22 @@ export function relativeSpan(ms) {
   return `${Math.round(hours / 24)} days`;
 }
 
+// Third-party text is capped before it reaches the API response or the page.
+const clip = (text, max) => (typeof text === 'string' ? (text.length > max ? `${text.slice(0, max - 1)}…` : text) : '');
+
 const utcClock = (ms) => `${new Date(ms).toISOString().slice(11, 16)} UTC`;
 
 /** News + insights that name the token, with their timing relative to the move. */
 function storyEvidence({ coin, news, insights, anchor, now }) {
   const moveDirection = Math.sign(coin.price_change_percentage_24h);
+  const isItem = (item) => item !== null && typeof item === 'object';
   const stories = [
-    ...news.map((item) => ({ type: 'news', at: time(item.posted_at), title: item.title, source: item.source_name || 'News', url: item.url, lookback: NEWS_LOOKBACK_MS })),
-    ...insights.map((item) => ({ type: 'insight', at: time(item.posted_at), title: item.title, source: 'CoinGecko Insights', url: `https://www.coingecko.com/en/coins/${coin.id}`, lookback: INSIGHT_LOOKBACK_MS })),
+    ...news.filter(isItem).map((item) => ({ type: 'news', at: time(item.posted_at), title: item.title, source: clip(item.source_name, 60) || 'News', url: typeof item.url === 'string' && item.url.length <= 500 ? item.url : null, lookback: NEWS_LOOKBACK_MS })),
+    ...insights.filter(isItem).map((item) => ({ type: 'insight', at: time(item.posted_at), title: item.title, source: 'CoinGecko Insights', url: `https://www.coingecko.com/en/coins/${coin.id}`, lookback: INSIGHT_LOOKBACK_MS })),
   ];
   return stories
     .filter((story) => story.at !== null && story.at <= now && now - story.at <= story.lookback && typeof story.title === 'string')
+    .map((story) => ({ ...story, title: clip(story.title, 200), id: `${story.type}|${story.at}|${story.url ?? story.title}` }))
     .map((story) => ({ ...story, strength: mentionStrength(story.title, coin), direction: headlineDirection(story.title) }))
     .filter((story) => story.strength !== null)
     .map((story) => {
@@ -65,28 +71,35 @@ function storyCandidate(stories, anchor, timing, now) {
   const before = anchor === null || best.at <= anchor;
   const spiky = (timing?.volumeMultiple ?? 0) >= STRONG_VOLUME_MULTIPLE;
   const aligned = best.direction !== 0;
-  const confidence = best.strength !== 'weak' && aligned && anchor !== null && before && spiky ? 'strong' : 'possible';
+  const close = anchor !== null && before && anchor - best.at <= STRONG_LEAD_MS;
+  const confidence = best.strength !== 'weak' && aligned && close && spiky ? 'strong' : 'possible';
   const when =
     anchor === null ? `${relativeSpan(now - best.at)} ago` : before ? `${relativeSpan(anchor - best.at)} before the sharpest leg` : 'as the move began';
   const label = best.type === 'insight' ? `CoinGecko insight “${best.title}”` : `“${best.title}” (${best.source})`;
   return { kind: best.type, confidence, verdict: `Likely catalyst: ${label}, posted ${when}.`, story: best };
 }
 
-function graduationCandidate({ profile, anchor, now }) {
+// Launches explain run-ups, not dumps; 'strong' also needs a volume spike.
+const launchConfidence = (anchor, gap, timing) =>
+  anchor !== null && gap <= FRESH_LAUNCH_MS && (timing?.volumeMultiple ?? 0) >= STRONG_VOLUME_MULTIPLE ? 'strong' : 'possible';
+
+function graduationCandidate({ coin, profile, anchor, now, timing }) {
+  if (!(coin.price_change_percentage_24h > 0)) return null;
   const reference = anchor ?? now;
   const graduated = time(profile?.graduatedAt);
   if (graduated === null || graduated > reference || reference - graduated > LAUNCH_WINDOW_MS) return null;
   const gap = reference - graduated;
   return {
     kind: 'launch',
-    confidence: anchor !== null && gap <= FRESH_LAUNCH_MS ? 'strong' : 'possible',
+    confidence: launchConfidence(anchor, gap, timing),
     verdict: `Likely catalyst: it graduated from its launchpad bonding curve to an open DEX pool ${relativeSpan(gap)} before ${anchor === null ? 'now' : 'the sharpest leg'}, opening it to all traders.`,
     pool: { name: 'Launchpad graduation', dex: 'DEX', createdAt: profile.graduatedAt },
     entryLabel: 'Graduates from launchpad to an open DEX pool',
   };
 }
 
-function launchCandidate({ dex, anchor, now }) {
+function launchCandidate({ coin, dex, anchor, now, timing }) {
+  if (!(coin.price_change_percentage_24h > 0)) return null;
   const reference = anchor ?? now;
   const pools = (dex?.pools ?? []).filter((pool) => {
     const created = time(pool.createdAt);
@@ -99,7 +112,7 @@ function launchCandidate({ dex, anchor, now }) {
   const tail = graduated ? ', consistent with a pump.fun token graduating to its first DEX pool' : '';
   return {
     kind: 'launch',
-    confidence: anchor !== null && gap <= FRESH_LAUNCH_MS ? 'strong' : 'possible',
+    confidence: launchConfidence(anchor, gap, timing),
     verdict: `Likely catalyst: the ${pool.name} pool on ${pool.dex} opened ${relativeSpan(gap)} before ${anchor === null ? 'now' : 'the sharpest leg'}${tail}.`,
     pool,
   };
@@ -111,25 +124,28 @@ function sectorCandidate(coin, sector) {
   if (Math.sign(sector.change) !== Math.sign(change)) return null;
   const weight = coin.market_cap > 0 && sector.marketCap > 0 ? coin.market_cap / sector.marketCap : null;
   if (weight === null || weight > MAX_SECTOR_WEIGHT) return null;
-  const confidence = Math.abs(change) <= 3 * Math.abs(sector.change) ? 'strong' : 'possible';
+  // A sector move shows a tailwind, not this token's trigger: never 'strong'.
   return {
     kind: 'sector',
-    confidence,
+    confidence: 'possible',
     verdict: `Likely catalyst: its sector, ${sector.name}, moved ${formatPct(sector.change)} in 24h, so this rode a sector-wide move.`,
   };
 }
 
-function fallback({ coin, dex, venues, timing }) {
+function fallback({ dex, venues, newsChecked }) {
   const top = (venues ?? []).slice(0, 2);
   if (top.length > 0) {
     const where = top.map((venue) => `${venue.name} (${Math.round(venue.share * 100)}%)`).join(' and ');
     return {
       kind: 'venue',
       confidence: 'none',
-      verdict: `No published catalyst found. Most of the volume traded on ${where}, off Solana, so the trigger was likely on centralized exchanges.`,
+      verdict: `${newsChecked ? 'No published catalyst found.' : 'CoinGecko news could not be checked right now.'} Most of the volume traded on ${where}, off Solana: the move played out on centralized exchanges.`,
     };
   }
   const trades = dex && dex.buys + dex.sells > 0 ? ` across ${(dex.buys + dex.sells).toLocaleString('en-US')} DEX trades` : '';
+  if (!newsChecked) {
+    return { kind: 'unchecked', confidence: 'none', verdict: `CoinGecko news and insights could not be checked right now, so no cause is named yet${trades ? `; the move came${trades}` : ''}.` };
+  }
   return {
     kind: 'flow',
     confidence: 'none',
@@ -155,7 +171,7 @@ function timingSentence(timing) {
   return `Sharpest leg: ${formatPct(timing.change)} in ${timing.minutes} min from ${utcClock(time(timing.start))}${volume}.`;
 }
 
-function buildTimeline({ timing, stories, launch, anchor }) {
+function buildTimeline({ timing, stories, launch, anchor, causeId }) {
   const entries = [];
   if (timing) {
     entries.push({ at: timing.start, type: 'move', role: 'move', label: `Sharpest leg starts: ${formatPct(timing.change)} in ${timing.minutes} min` });
@@ -167,16 +183,18 @@ function buildTimeline({ timing, stories, launch, anchor }) {
     entries.push({
       at: new Date(story.at).toISOString(),
       type: story.type,
-      role: story.role === 'lead' ? 'lead' : story.role,
+      role: story.id === causeId ? 'cause' : story.role,
       note: story.note ?? null,
       label: story.title,
       source: story.source,
       url: story.url,
     });
   }
-  return entries
+  // Keep the move and the cited cause; fill the rest with the latest entries.
+  const pinned = entries.filter((entry) => entry.role === 'move' || entry.role === 'cause');
+  const rest = entries.filter((entry) => !pinned.includes(entry)).sort((a, b) => time(b.at) - time(a.at)).slice(0, Math.max(0, MAX_TIMELINE - pinned.length));
+  return [...pinned, ...rest]
     .sort((a, b) => time(a.at) - time(b.at))
-    .slice(-MAX_TIMELINE)
     .map((entry) => ({ ...entry, relative: anchor === null ? null : relativeOffset(time(entry.at) - anchor) }));
 }
 
@@ -185,23 +203,30 @@ const relativeOffset = (ms) => (Math.abs(ms) < 60000 ? 'at the move' : `${relati
 /**
  * @returns {{confidence: 'strong'|'possible'|'none', kind: string, verdict: string, timing: string|null, amplifiers: string[], timeline: object[], checked: string[]}}
  */
-export function linkCatalysts({ coin, timing = null, news = [], insights = [], dex = null, sector = null, venues = null, profile = null, now = Date.now() }) {
+export function linkCatalysts({ coin, timing = null, news = [], insights = [], dex = null, sector = null, venues = null, profile = null, unavailable = [], now = Date.now() }) {
   const anchor = timing ? time(timing.start) : null;
-  const stories = storyEvidence({ coin, news, insights, anchor, now });
-  const launch = graduationCandidate({ profile, anchor, now }) ?? launchCandidate({ dex, anchor, now });
+  const stories = storyEvidence({ coin, news: news ?? [], insights: insights ?? [], anchor, now });
+  const launch = graduationCandidate({ coin, profile, anchor, now, timing }) ?? launchCandidate({ coin, dex, anchor, now, timing });
   const candidates = [launch, storyCandidate(stories, anchor, timing, now), sectorCandidate(coin, sector)].filter(Boolean);
   const best = candidates.sort((a, b) => RANK[b.confidence] - RANK[a.confidence] || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))[0];
-  const pick = best ?? fallback({ coin, dex, venues, timing });
-  const chosenStory = pick.story;
+  const newsChecked = !(unavailable.includes('news') && unavailable.includes('insights'));
+  const pick = best ?? fallback({ dex, venues, newsChecked });
   return {
     confidence: pick.confidence,
     kind: pick.kind,
     verdict: pick.verdict,
     timing: timingSentence(timing),
     amplifiers: amplifiers({ profile }),
-    timeline: buildTimeline({ timing, stories, launch: pick.kind === 'launch' ? launch : null, anchor }).map((entry) =>
-      chosenStory && entry.label === chosenStory.title ? { ...entry, role: 'cause' } : entry,
-    ),
-    checked: ['CoinGecko news', 'CoinGecko insights', 'on-chain pools', 'sector moves', ...(profile ? ['holders and launchpad'] : []), ...(venues ? ['exchange volume'] : [])],
+    timeline: buildTimeline({ timing, stories, launch: pick.kind === 'launch' ? launch : null, anchor, causeId: pick.story?.id }),
+    checked: [
+      ['news', 'CoinGecko news'],
+      ['insights', 'CoinGecko insights'],
+      ['timing', '15-min price and volume'],
+      ['sector', 'sector moves'],
+      ['profile', 'holders and launchpad'],
+    ]
+      .filter(([source]) => !unavailable.includes(source))
+      .map(([, label]) => label)
+      .concat(venues ? ['exchange volume'] : []),
   };
 }

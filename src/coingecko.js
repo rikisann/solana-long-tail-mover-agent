@@ -1,5 +1,6 @@
 const PUBLIC_BASE = 'https://api.coingecko.com/api/v3';
 const PRO_BASE = 'https://pro-api.coingecko.com/api/v3';
+const REQUEST_TIMEOUT_MS = 10_000;
 
 /**
  * The key is read only from the server-side environment. Without it we fall
@@ -20,6 +21,7 @@ export async function cgGet(path, params = {}, client = coingeckoClient()) {
   }
   const res = await fetch(url, {
     headers: { accept: 'application/json', ...client.headers },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!res.ok) {
     // Status only: never echo request headers (they carry the key).

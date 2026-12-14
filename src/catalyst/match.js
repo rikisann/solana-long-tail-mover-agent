@@ -6,7 +6,8 @@
 const COMMON_WORDS = new Set(
   ('ALL AND ANY ARE BIG BOT BUY CAT DOG FOR GET HAS HOT KEY LOW MAN MAY MEN NEW NOT NOW ONE OUT RUN SEE SET SUN TOP TWO USE WAR WAY WHO WIN YES ' +
     'AI APE ART BEAR BULL CASH CEO COIN DATA DEFI EARN EDGE ETF FREE FUND GAME GOLD GOOD HOLD HOME HYPE JUST KING LIFE LIVE LOVE MEME META MOON NEWS NEXT ' +
-    'OPEN PEPE PLAY PUMP REAL RICH SAFE SELL SEND STAR SWAP TECH TIME TRUMP WAVE WEB WILD WORK ZERO FLOAT PORTAL MOVE BANK BASE CORE LINK').split(' '),
+    'OPEN PEPE PLAY PUMP REAL RICH SAFE SELL SEND STAR SWAP TECH TIME TRUMP WAVE WEB WILD WORK ZERO FLOAT PORTAL MOVE BANK BASE CORE LINK ' +
+    'SEC FED USD USA ETH BTC SOL NFT CEO DEX CEX TVL APY IPO').split(' '),
 );
 
 const GENERIC_SUFFIX = /\s+(token|coin|protocol|network|finance|labs|dao|ai)$/i;
@@ -40,12 +41,15 @@ export function mentionStrength(headline, { name, symbol }) {
   return ordinaryWord ? 'weak' : 'name';
 }
 
-const UP_WORDS = /\b(surg\w*|soar\w*|rall\w*|gain\w*|jump\w*|ris(e|es|ing)|rose|climb\w*|spik\w*|rebound\w*|breakout|list(s|ed|ing)?|partner\w*|launch\w*|integrat\w*|approv\w*|upgrade\w*|record high|all-time high|ath)\b/i;
-const DOWN_WORDS = /\b(plung\w*|drop\w*|fall(s|ing)?|fell|crash\w*|tumbl\w*|sink\w*|sank|slump\w*|dump\w*|delist\w*|suspend\w*|halt\w*|hack\w*|exploit\w*|drain\w*|rug\w*|sell-off|selloff|liquidat\w*|outflow\w*|lawsuit|sued|charges?|unlock\w*|decline\w*|slid(e|es)?)\b/i;
+const UP_WORDS = /\b(surges?|surged|surging|soar(s|ed|ing)?|rall(y|ies|ied|ying)|gains?|gained|jump(s|ed|ing)?|ris(e|es|ing)|rose|climb(s|ed|ing)?|spik(e|es|ed|ing)|rebound(s|ed|ing)?|breakout|list(s|ed|ing)|partners?|partnership|launch(es|ed)?|integrat(es|ed|ion)|approv(al|es|ed)|upgrade[sd]?|record high|all-time high)\b/i;
+const DOWN_WORDS = /\b(plung(e|es|ed|ing)|drop(s|ped|ping)?|fall(s|ing)?|fell|crash(es|ed|ing)?|tumbl(e|es|ed|ing)|sink(s|ing)?|sank|slump(s|ed|ing)?|dump(s|ed|ing)?|delist(s|ed|ing)?|suspend(s|ed|ing)?|halt(s|ed)?|hack(s|ed)?|exploit(ed)?|drain(ed)?|rug(ged|pull)?|sell-off|selloff|liquidations?|outflows?|lawsuit|sued|token unlocks?|declin(e|es|ed|ing)|slid(e|es)?)\b/i;
+// "denies hack", "recovers from exploit": the headline is not a clean signal.
+const NEGATION = /\b(den(y|ies|ied)|recover(s|ed|ing)?|false|fake|rumou?r)\b/i;
 
 /** +1 for a bullish headline, -1 for a bearish one, 0 when unclear or mixed. */
 export function headlineDirection(headline) {
   const text = String(headline ?? '');
+  if (NEGATION.test(text)) return 0;
   const up = UP_WORDS.test(text);
   const down = DOWN_WORDS.test(text);
   if (up === down) return 0;

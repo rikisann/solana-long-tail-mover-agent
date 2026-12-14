@@ -13,23 +13,27 @@ const CATEGORY_LIST_TTL_MS = 10 * MINUTE;
 const COIN_CATEGORIES_TTL_MS = 6 * 60 * MINUTE;
 const MAX_CACHE = 500;
 const MAX_LOOKUPS = 20;
+const PARALLEL_COINS = 4; // ~6 calls each: keeps bursts well under the rate limit
+const RETRY_FAILED_MS = 30 * 1000;
 const CEX_DOMINANT_SHARE = 0.1;
 // Chain-wide buckets say nothing about a token's own sector.
 const GENERIC_CATEGORY = /^(solana|ethereum|bnb chain|base|arbitrum one|polygon pos|avalanche|sui|tron) ecosystem$/i;
 
+// Separate maps so per-coin churn never evicts the shared category data.
 const store = new Map();
+const sharedStore = new Map();
 
 /** TTL cache that shares in-flight loads and forgets failures. */
-function remember(key, ttl, load) {
+function remember(key, ttl, load, map = store) {
   const now = Date.now();
-  const hit = store.get(key);
+  const hit = map.get(key);
   if (hit && now - hit.at < ttl) return hit.value;
-  if (store.size >= MAX_CACHE) store.delete(store.keys().next().value);
+  if (map.size >= MAX_CACHE) map.delete(map.keys().next().value);
   const value = load().catch((error) => {
-    if (store.get(key)?.value === value) store.delete(key);
+    if (map.get(key)?.value === value) map.delete(key);
     throw error;
   });
-  store.set(key, { at: now, value });
+  map.set(key, { at: now, value });
   return value;
 }
 
@@ -39,7 +43,7 @@ async function categoryIndex(client) {
   return remember('categories', CATEGORY_LIST_TTL_MS, async () => {
     const rows = list(await cgGet('/coins/categories', {}, client));
     return new Map(rows.map((row) => [String(row.name).toLowerCase(), { name: row.name, change: row.market_cap_change_24h, marketCap: row.market_cap }]));
-  });
+  }, sharedStore);
 }
 
 async function coinCategories(id, client) {
@@ -48,7 +52,7 @@ async function coinCategories(id, client) {
       localization: false, tickers: false, market_data: false, community_data: false, developer_data: false, sparkline: false,
     }, client);
     return list(coin.categories).filter((name) => typeof name === 'string');
-  });
+  }, sharedStore);
 }
 
 /** The coin's most specific (smallest) sector that CoinGecko tracks. */
@@ -112,12 +116,14 @@ async function timingFor(address, change24h, client) {
   return moveTiming(ohlcv?.data?.attributes?.ohlcv_list, change24h);
 }
 
-const settle = async (label, id, task) => {
+/** Runs one source; a 404 means "no data", anything else means "not checked". */
+const settle = async (label, id, task, failed) => {
   try {
     return await task();
   } catch (error) {
-    // 404 just means CoinGecko has no such data for this token.
-    if (!/HTTP 404/.test(error.message)) console.error(`[catalyst] ${label} for ${id}: ${error.message}`);
+    if (/HTTP 404/.test(error.message)) return null;
+    console.error(`[catalyst] ${label} for ${id}: ${error.message}`);
+    failed.push(label);
     return null;
   }
 };
@@ -127,26 +133,43 @@ const cexDriven = (coin, dex) =>
 
 async function gather(coin, dex, client) {
   const id = coin.id;
+  const failed = [];
   const [timing, news, insights, sector, venues, profile] = await Promise.all([
-    settle('timing', id, () => timingFor(dex?.address, coin.price_change_percentage_24h, client)),
-    settle('news', id, () => cgGet('/news', { coin_id: id }, client)),
-    settle('insights', id, () => cgGet('/insights', { coin_id: id }, client)),
-    settle('sector', id, () => sectorFor(id, client)),
-    cexDriven(coin, dex) ? settle('venues', id, () => venuesFor(id, client)) : null,
-    settle('profile', id, () => profileFor(dex?.address, client)),
+    settle('timing', id, () => timingFor(dex?.address, coin.price_change_percentage_24h, client), failed),
+    settle('news', id, () => cgGet('/news', { coin_id: id }, client), failed),
+    settle('insights', id, () => cgGet('/insights', { coin_id: id }, client), failed),
+    settle('sector', id, () => sectorFor(id, client), failed),
+    cexDriven(coin, dex) ? settle('venues', id, () => venuesFor(id, client), failed) : null,
+    settle('profile', id, () => profileFor(dex?.address, client), failed),
   ]);
-  return linkCatalysts({ coin, timing, news: list(news), insights: list(insights), dex, sector, venues, profile });
+  const result = linkCatalysts({ coin, timing, news: list(news), insights: list(insights), dex, sector, venues, profile, unavailable: failed });
+  return { result, failed };
 }
 
 /** Catalyst analysis for one coin, cached for 10 minutes. Pro tier only. */
 export function catalystFor(coin, dex, client = coingeckoClient()) {
   if (client.tier !== 'pro') return Promise.resolve(null);
-  return remember(`catalyst:${coin.id}`, CATALYST_TTL_MS, () => gather(coin, dex, client)).catch(() => null);
+  const key = `catalyst:${coin.id}`;
+  return remember(key, CATALYST_TTL_MS, () => gather(coin, dex, client))
+    .then(({ result, failed }) => {
+      // Partial results are served but retried soon instead of cached for 10 min.
+      if (failed.length > 0) setTimeout(() => store.delete(key), RETRY_FAILED_MS).unref?.();
+      return result;
+    })
+    .catch((error) => {
+      console.error(`[catalyst] ${coin.id}: ${error.message}`);
+      return null;
+    });
 }
 
-/** Catalysts for up to 20 coins, keyed by coin id. */
-export async function catalystsFor(coins, dexById, client = coingeckoClient()) {
-  const picked = coins.slice(0, MAX_LOOKUPS);
-  const results = await Promise.all(picked.map((coin) => catalystFor(coin, dexById.get(coin.id) ?? null, client)));
-  return new Map(picked.map((coin, index) => [coin.id, results[index]]));
+/** Catalysts for up to `limit` coins (default 20), keyed by coin id. */
+export async function catalystsFor(coins, dexById, client = coingeckoClient(), limit = MAX_LOOKUPS) {
+  const picked = coins.slice(0, Math.min(limit, MAX_LOOKUPS));
+  const results = new Map();
+  for (let i = 0; i < picked.length; i += PARALLEL_COINS) {
+    const batch = picked.slice(i, i + PARALLEL_COINS);
+    const values = await Promise.all(batch.map((coin) => catalystFor(coin, dexById.get(coin.id) ?? null, client)));
+    batch.forEach((coin, index) => results.set(coin.id, values[index]));
+  }
+  return results;
 }

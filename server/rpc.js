@@ -83,7 +83,7 @@ export function takeBudget(ip, calls, now = Date.now()) {
   return true;
 }
 
-function clientIp(req) {
+export function clientIp(req) {
   const forwarded = req.headers['x-forwarded-for'];
   return (typeof forwarded === 'string' && forwarded.split(',')[0].trim()) || req.socket?.remoteAddress || 'unknown';
 }
