@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.keys/
+.claude/
+data/
+dist/
+node_modules/
+scripts/
+test/
