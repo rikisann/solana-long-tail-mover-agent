@@ -1,0 +1,53 @@
+import { useState } from 'react';
+import Header from './components/Header.jsx';
+import MarketStrip from './components/MarketStrip.jsx';
+import MoverList from './components/MoverList.jsx';
+import TokenCard from './components/TokenCard.jsx';
+import Watchlist from './components/Watchlist.jsx';
+import CoinGeckoCredit from './components/CoinGeckoCredit.jsx';
+import { useMovers, useWatchlist } from './hooks.js';
+
+export default function App() {
+  const [tab, setTab] = useState('movers');
+  const [selectedId, setSelectedId] = useState(null);
+  const movers = useMovers();
+  const watchlist = useWatchlist();
+
+  const list = movers.report?.movers ?? [];
+  const selected = list.find((token) => token.id === selectedId) ?? list[0] ?? null;
+  const savedIds = new Set(watchlist.entries.map((entry) => entry.id));
+
+  return (
+    <div className="shell">
+      <Header tab={tab} onTab={setTab} watchCount={watchlist.entries.length} />
+      <main>
+        {tab === 'movers' ? (
+          <>
+            <MarketStrip report={movers.report} loading={movers.loading} onRefresh={movers.refresh} />
+            {movers.error && !movers.report && <p className="notice error">{movers.error}</p>}
+            {!movers.report && movers.loading && <p className="notice">Scanning Solana-ecosystem markets on CoinGecko…</p>}
+            {list.length > 0 && (
+              <div className="movers-layout">
+                <MoverList movers={list} selectedId={selected?.id} savedIds={savedIds} onSelect={setSelectedId} />
+                {selected && (
+                  <TokenCard
+                    token={selected}
+                    rank={list.indexOf(selected) + 1}
+                    saved={savedIds.has(selected.id)}
+                    onSaved={watchlist.addSaved}
+                  />
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <Watchlist watchlist={watchlist} />
+        )}
+      </main>
+      <footer className="footer">
+        <CoinGeckoCredit />
+        <span>Explanations are generated only from market data. Not financial advice.</span>
+      </footer>
+    </div>
+  );
+}

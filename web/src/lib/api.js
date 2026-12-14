@@ -1,0 +1,10 @@
+async function getJson(path) {
+  const res = await fetch(path);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
+  return body;
+}
+
+export const fetchMovers = () => getJson('/api/movers');
+
+export const fetchTokens = (ids) => getJson(`/api/tokens?ids=${encodeURIComponent(ids.join(','))}`);
