@@ -1,5 +1,7 @@
 # Why did it move? · Solana token mover agent
 
+**Live demo: https://solana-long-tail-mover-agent.vercel.app** (wallet saves run on Solana devnet)
+
 Solana tokens move double digits in a day and the reason is buried in raw charts. This agent scans the Solana ecosystem on CoinGecko, ranks the most unusual 24h moves, and explains each one in plain language. Save a token to your watchlist by signing a Solana memo transaction: the watchlist is read back from your wallet's on-chain history, not from a local bookmark.
 
 Built for the Solana Long Tail hackathon (Superteam × CoinGecko API), AI Agents track.
