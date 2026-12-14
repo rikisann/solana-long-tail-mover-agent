@@ -2,21 +2,17 @@
 
 **Live demo: https://solana-long-tail-mover-agent.vercel.app** (wallet saves are real Solana mainnet transactions, about 0.000005 SOL each)
 
-Solana tokens move double digits in a day and the reason is buried in raw charts. This agent scans the Solana ecosystem on CoinGecko, ranks the most unusual 24h moves, and answers the three questions a trader has before acting: **why did it move** (evidence linked on a timeline, with a confidence rating), **what usually happens next** (outcomes of 1,000+ similar past moves, with uncertainty shown), and **what can hurt me here** (contract, holder and liquidity checks plus a live Jupiter price-impact quote). Every claim links back to CoinGecko so it can be checked in one click. Live on top of that: a **radar** of Solana moves starting in the last five minutes (with honeypot, fresh-pool and copycat traps flagged), a **live trade tape** that marks the wallets that made the most money on a token, and an **Ask** panel that explains any Solana token by name, symbol or mint. Save a token to your watchlist by signing a Solana memo transaction: the watchlist is read back from your wallet's on-chain history, not from a local bookmark.
+Solana tokens move double digits in a day and the reason is buried in raw charts. This agent scans the Solana ecosystem on CoinGecko, ranks the most unusual 24h moves, and answers the three questions a trader has before acting: **why did it move** (evidence linked on a timeline, with a confidence rating), **what usually happens next** (outcomes of 1,000+ similar past moves, with uncertainty shown), and **what can hurt me here** (contract, holder and liquidity checks plus a live Jupiter price-impact quote). Every claim links back to CoinGecko so it can be checked in one click. Live on top of that: a **radar** of Solana moves starting in the last five minutes (with honeypot, fresh-pool and copycat traps flagged), a **live trade tape** that marks the wallets that made the most money on a token, an **Ask** panel that explains any Solana token by name, symbol or mint, and a **Known KOL wallets** panel showing which tracked KOLs traded a token, how much SOL went in and out, and whether they were in before the move. Memecoin moves rarely make the news, so the agent also checks **paid DexScreener promotion** (boosts, community takeovers) as a dated catalyst. Save a token to your watchlist by signing a Solana memo transaction: the watchlist is read back from your wallet's on-chain history, not from a local bookmark.
 
 Built for the Solana Long Tail hackathon (Superteam × CoinGecko API), AI Agents track.
 
 | Movers and the agent's verdict | Why it moved: evidence and confidence |
 |---|---|
 | ![Mover list](docs/screenshots/1-movers.png) | ![Why it moved panel](docs/screenshots/2-why-it-moved.png) |
-| **What usually happened next · What can hurt you here** | **A move driven by centralized exchanges** |
-| ![Track record and risk card](docs/screenshots/4-next-and-risk.png) | ![CEX-driven move](docs/screenshots/3-cex-driven-move.png) |
-| **On-chain DEX evidence** | **Verify on CoinGecko** |
-| ![On-chain evidence](docs/screenshots/5-onchain-evidence.png) | ![Verify on CoinGecko links](docs/screenshots/6-verify-on-coingecko.png) |
-| **Radar: moves starting now** | **Live trades with smart money marked** |
-| ![Radar](docs/screenshots/8-radar.png) | ![Live trade tape](docs/screenshots/7-live-tape.png) |
-| **Ask about any Solana token** | |
-| ![Ask panel](docs/screenshots/9-ask-any-token.png) | |
+| **Radar: moves starting now** | **What usually happened next · What can hurt you here** |
+| ![Radar](docs/screenshots/8-radar.png) | ![Track record and risk card](docs/screenshots/4-next-and-risk.png) |
+
+More screenshots (live trade tape, Ask panel, on-chain evidence, CEX-driven moves, verify links) are in [`docs/screenshots/`](docs/screenshots/).
 
 ## What it does
 
@@ -36,7 +32,8 @@ Built for the Solana Long Tail hackathon (Superteam × CoinGecko API), AI Agents
 4. **Signed watchlist save.** Connect any Wallet Standard wallet (Phantom, Solflare, Backpack…) and save a token. The app builds a transaction with one SPL Memo instruction, `longtail:watch:v1:<coingecko-id>`, with your wallet as a required signer. You sign it and it confirms on Solana.
 5. **Why it moved (catalyst engine).** For each mover the agent links every piece of evidence onto one timeline and says how sure it is (`src/catalyst/`):
    - **When:** the sharpest 15–60 min leg of the move and its volume spike, from 15-min on-chain OHLCV.
-   - **Candidate causes:** CoinGecko news and insights (kept only if the headline names the token and points the same way as the move), a fresh pool or pump.fun graduation, a sector-wide move (only when the token is a small part of its sector), and the exchanges carrying the volume.
+   - **Candidate causes:** CoinGecko news and insights (kept only if the headline names the token and points the same way as the move), a fresh pool or pump.fun graduation, paid DexScreener promotion (a boost, ad or community takeover paid for shortly before an up-leg; never *Strong*, since a paid push is not proof it caused the move), a sector-wide move (only when the token is a small part of its sector), and the exchanges carrying the volume.
+   - **What the project says it is:** the token's own description and its X, Telegram and website links, from CoinGecko's on-chain token info.
    - **Linking:** a story posted before the leg can be a cause; one posted after is shown as coverage, never as the cause. The verdict is rated *Strong evidence*, *Possible cause* or *No published catalyst*, and the timeline links every source.
 6. **What usually happened next (track record).** The agent measured every 24h move of 20% or more across ~700 Solana-ecosystem tokens over four months, from CoinGecko hourly price and volume history (`scripts/backfill-outcomes.js` → `src/track/outcomes-data.js`). Each of today's movers is matched to its closest group (direction, size, and whether volume surged vs the prior week) and the card shows the median next-24h return, its 90% interval, how often the move kept going, and how often half of it was given back, next to the all-days baseline.
    - **No look-ahead:** moves are observed on a 6-hourly grid using only data up to that hour; one observation per token per 24h so outcomes never overlap.
@@ -53,6 +50,7 @@ Built for the Solana Long Tail hackathon (Superteam × CoinGecko API), AI Agents
     Listed tokens open in the Ask panel; every row links its pool on GeckoTerminal and can expand its live trades.
 11. **Live trade tape** (`src/tape.js`). The latest on-chain trades of a token, refreshed every 10 seconds, from CoinGecko token trades. Wallets with the highest realized profit on that token (CoinGecko top traders) are marked *#n PnL*, outsized trades are marked *Big*, and the headline leads with what the smart money just did ("The #2 most profitable wallet on this token sold $4.2K"). It warns when sub-dollar trades pad the activity, a common bot trick to reach trending lists. When the latest 300 trades cover less than 5 minutes, the window shrinks to what the data actually spans.
 12. **Ask about any token** (`src/ask.js`, `src/answer.js`). Type a question in the header (*why did BONK move?*, *is WIF safe?*, *what usually happens next for JUP?*, *who is buying POPCAT?*, or a pasted mint). The question picks a token, through CoinGecko `/search` or the mint-to-coin map, and an angle (why, risk, what next, on-chain). The answer comes from the same analysis as the cards, not from a language model, with "Not it?" alternatives and a button to open the full analysis.
+13. **Known KOL wallets** (`src/kol.js`). Which of the ~1,300 KOL wallets tracked by [MadeOnSol](https://madeonsol.com) traded a token: SOL in and out, the order they bought in, and when each first bought relative to the sharpest leg of the move. Their trades are marked on the live tape. MadeOnSol gives lifetime totals, not sell times, so the panel never says when or why a wallet sold. Only CoinGecko-listed tokens are looked up, which keeps the free 200-calls-a-day quota safe. The wording states on-chain facts only, never intent: a wrong accusation would name a real person.
 
 ## Run it
 
@@ -87,7 +85,11 @@ CoinGecko endpoints used:
 | `/coins/{id}/market_chart/range` (hourly, 4 months) | Track-record backfill: past moves and what happened next |
 | `/coins/{id}/market_chart?days=9` | Today's volume surge vs the prior week, measured like the backfill |
 
-Outside CoinGecko: Jupiter's free quote API (`lite-api.jup.ag/swap/v1/quote`, no key) for the price-impact check.
+Outside CoinGecko:
+
+- Jupiter's free quote API (`lite-api.jup.ag/swap/v1/quote`, no key) for the price-impact check.
+- DexScreener's public orders API (`api.dexscreener.com/orders/v1/solana/{mint}`, no key) for paid promotion.
+- MadeOnSol (`/kol/tokens/{mint}`, `/kol/tokens/{mint}/entry-order`) for the KOL panel. Optional: set `MADEONSOL_API_KEY` (free key at madeonsol.com/developer, 200 calls a day). It is server-side only and cached 30 min per token at the edge. Without it the panel is hidden.
 
 ### Solana cluster
 
@@ -108,7 +110,7 @@ src/            CoinGecko client, mover ranking, on-chain DEX summary, explanati
 src/catalyst/   why it moved: move timing, headline matching, evidence linking
 src/track/      what usually happened next: outcome measurement + generated history
 src/risk.js     risk checklist; src/jupiter.js price impact; src/decision.js wires both
-server/         /api/movers, /api/tokens, /api/ask, /api/radar, /api/tape (key stays server-side) + static server
+server/         /api/movers, /api/tokens, /api/ask, /api/radar, /api/tape, /api/kols (keys stay server-side) + static server
 src/radar.js    moves starting now: phases and trap flags from trending pools
 src/tape.js     live trades, smart-money marks, dust warning
 src/ask.js      question parsing and token resolution; src/answer.js composes the reply

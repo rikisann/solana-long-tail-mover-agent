@@ -15,3 +15,5 @@ export const askAgent = (question, id = null) =>
 export const fetchRadar = () => getJson('/api/radar');
 
 export const fetchTape = (mint) => getJson(`/api/tape?mint=${encodeURIComponent(mint)}`);
+
+export const fetchKols = (mint) => getJson(`/api/kols?mint=${encodeURIComponent(mint)}`);

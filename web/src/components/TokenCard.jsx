@@ -1,6 +1,7 @@
 import { causeLabel } from '../../../src/answer.js';
 import { formatPct, formatPrice, formatUsd } from '../../../src/format.js';
 import ChangePill from './ChangePill.jsx';
+import KolPanel, { kolLabels, useKols } from './KolPanel.jsx';
 import CoinGeckoCredit from './CoinGeckoCredit.jsx';
 import CoinGeckoLinks from './CoinGeckoLinks.jsx';
 import LiveTape from './LiveTape.jsx';
@@ -72,12 +73,32 @@ function AgentBrief({ explanation, compact, secondary }) {
 }
 
 function Source({ token }) {
+  const promoted = token.catalyst?.checked?.includes('DexScreener promotions');
   return (
     <p className="card-source">
       <CoinGeckoCredit compact /> ·{' '}
       <a href={token.coingeckoUrl} target="_blank" rel="noreferrer">
         {token.symbol} on CoinGecko
       </a>
+      {promoted && ' · Promotion data: DexScreener'}
+    </p>
+  );
+}
+
+const httpsOnly = (url) => (typeof url === 'string' && url.startsWith('https://') ? url : null);
+
+/** What the project says it is, and where it talks: from GeckoTerminal token info. */
+function ProjectLine({ project }) {
+  const links = (project?.links ?? []).filter((link) => httpsOnly(link.url));
+  if (!project?.description && links.length === 0) return null;
+  return (
+    <p className="tv-project">
+      {project.description && <span className="tv-project-desc">{project.description}</span>}
+      {links.map((link) => (
+        <a key={link.url} className="tv-project-link" href={link.url} target="_blank" rel="noreferrer nofollow">
+          {link.label}
+        </a>
+      ))}
     </p>
   );
 }
@@ -115,6 +136,20 @@ function CompactCard({ token, footer }) {
   );
 }
 
+/** Live trades and the KOL wallets on this token, sharing one KOL lookup. */
+function TradesAndKols({ token }) {
+  const mint = token.dex?.address;
+  const kols = useKols(mint);
+  if (!mint) return null;
+  const legStart = token.catalyst?.timeline?.find((entry) => entry.type === 'move')?.at ?? null;
+  return (
+    <>
+      <LiveTape mint={mint} kols={kols.kols ? kolLabels(kols.kols) : null} />
+      <KolPanel state={kols} legStart={legStart} symbol={token.symbol} />
+    </>
+  );
+}
+
 /** The full token view: price and chart, the agent's answer beside it, then the evidence. */
 export default function TokenCard({ token, rank, saved, onSaved, context = null, compact = false, footer = null }) {
   if (compact) return <CompactCard token={token} footer={footer} />;
@@ -129,6 +164,7 @@ export default function TokenCard({ token, rank, saved, onSaved, context = null,
             {token.name} <span>{token.symbol}</span>
           </h2>
           <p>{rank ? `#${rank} mover today` : `Market cap rank ${token.marketCapRank ?? 'n/a'}`}</p>
+          <ProjectLine project={token.catalyst?.project} />
         </div>
         <div className="tv-chips">
           {sector && <span className="chip">{sector}</span>}
@@ -158,7 +194,7 @@ export default function TokenCard({ token, rank, saved, onSaved, context = null,
         </aside>
 
         <div className="tv-body">
-          {token.dex?.address && <LiveTape mint={token.dex.address} />}
+          <TradesAndKols token={token} />
           <AgentBrief explanation={token.explanation} secondary={Boolean(token.catalyst)} />
           {(token.track || token.risk) && (
             <div className="decide">

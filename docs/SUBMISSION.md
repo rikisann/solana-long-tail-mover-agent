@@ -58,14 +58,15 @@ CoinGecko data drives every part of the product (Analyst plan, key kept server-s
 
 ## Judging criteria, mapped
 
-- **Usefulness:** the three questions before a trade, answered with evidence, plus a radar that catches moves as they start and flags the traps. A trader would keep it open.
+- **Usefulness:** the three questions before a trade, answered with evidence, plus a radar that catches moves as they start and flags the traps. For memecoins it also shows paid DexScreener promotion before a move and which tracked KOL wallets were in before it. A trader would keep it open.
 - **CoinGecko data drives it:** 15+ endpoints, from 4 months of history down to trades from the last 10 seconds, and every claim links back to CoinGecko to verify.
 - **Reliable, grounded agent (AI track):** it never invents a cause. It says "no published catalyst" or "no clear tendency" when the data says so, and the methodology is published (`scripts/audit-outcomes.js` checks stability).
 - **Solana integration:** signed mainnet memo watchlist, Jupiter routes, Solana DEX data.
-- **Execution:** live on Vercel with edge caching (one CoinGecko call serves every viewer), 78 unit tests, reviewed for security (the key never reaches the browser; the RPC relay is allowlisted and memo-only).
+- **Execution:** live on Vercel with edge caching (one CoinGecko call serves every viewer), 88 unit tests, reviewed for security (the key never reaches the browser; the RPC relay is allowlisted and memo-only).
 
 ## Before you submit (checklist)
 
+- [ ] Add `MADEONSOL_API_KEY` in Vercel (Project → Settings → Environment Variables, Production), then redeploy, so the KOL panel shows on the live site.
 - [ ] Upload `demo/out/demo.mp4` and paste the link above and in the form.
 - [ ] Open the live app once to check it loads.
 - [ ] Note for judges if asked: the demo video's save step runs on Solana devnet (the demo wallet holds no mainnet SOL); the live app saves on mainnet.

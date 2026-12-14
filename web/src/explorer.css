@@ -337,6 +337,32 @@ button.link:hover {
   font-size: 13px;
 }
 
+.tv-name .tv-project {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 6px;
+  max-width: 62ch;
+}
+
+.tv-project-desc {
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.tv-project-link {
+  color: #c9a8ff;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tv-project-link:hover {
+    text-decoration: underline;
+  }
+}
+
 .tv-chips {
   display: flex;
   align-items: center;
@@ -365,6 +391,12 @@ button.link:hover {
   color: var(--warn);
   background: rgba(247, 185, 85, 0.1);
   border-color: rgba(247, 185, 85, 0.3);
+}
+
+.chip.cause.promotion {
+  color: #ffb3e0;
+  background: rgba(255, 102, 196, 0.1);
+  border-color: rgba(255, 102, 196, 0.32);
 }
 
 .chip.cause.launch,
@@ -1377,5 +1409,114 @@ button.link:hover {
   .tape-row.fresh,
   .tape-row.sell.fresh {
     animation: fade-in 200ms ease both;
+  }
+}
+
+/* Known KOL wallets */
+.kols {
+  padding: 16px 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.kol-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.kol-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 4px 12px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.kol-row:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.kol-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.kol-who a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kol-who a.kol-x {
+  color: #c9a8ff;
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.kol-when,
+.kol-flow {
+  display: flex;
+  flex-direction: column;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kol-flow .up {
+  color: var(--up);
+}
+
+.kol-flow .down {
+  color: var(--down);
+}
+
+.kol-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.kol-status {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: var(--text-2);
+  background: var(--panel-3);
+}
+
+.kol-status.holding {
+  color: var(--up);
+  background: rgba(54, 211, 153, 0.1);
+}
+
+.tape-wallet b.kol {
+  color: #f3e9ff;
+  background: rgba(153, 69, 255, 0.55);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kol-who a:hover {
+    text-decoration: underline;
+  }
+}
+
+@container token (max-width: 640px) {
+  .kol-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }

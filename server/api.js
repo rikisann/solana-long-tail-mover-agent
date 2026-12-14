@@ -1,5 +1,6 @@
 import { parseQuestion, resolveToken, resolverDeps } from '../src/ask.js';
 import { coingeckoClient } from '../src/coingecko.js';
+import { KolError, fetchKols } from '../src/kol.js';
 import { SOLANA_ADDRESS, solanaAddresses } from '../src/onchain.js';
 import { loadRadar } from '../src/radar.js';
 import { buildMoversReport, buildTokensReport } from '../src/report.js';
@@ -36,6 +37,19 @@ async function getTape(mint) {
   return { mint, generatedAt: new Date().toISOString(), ...buildTape(trades, traders, mint) };
 }
 
+// KOL wallets on a token (MadeOnSol, 200 calls a day): cached 30 min here and at the edge.
+const KOLS_TTL_MS = 30 * 60_000;
+const KOLS_REQUEST_COST = 10; // 24 token pages a minute per IP
+const getKols = (mint) => userCached(`kols:${mint}`, () => fetchKols(mint), KOLS_TTL_MS);
+
+// Mints of CoinGecko-listed Solana tokens, rebuilt only when the address book refreshes.
+const mintSets = new WeakMap();
+async function isListedMint(mint) {
+  const book = await solanaAddresses();
+  if (!mintSets.has(book)) mintSets.set(book, new Set(book.values()));
+  return mintSets.get(book).has(mint);
+}
+
 export function parseIds(raw) {
   if (typeof raw !== 'string' || raw.trim() === '') return { error: 'ids is required' };
   const ids = [...new Set(raw.split(',').map((id) => id.trim().toLowerCase()).filter(Boolean))];
@@ -69,6 +83,7 @@ const EDGE_CACHE = {
   '/api/movers': 'public, s-maxage=60, stale-while-revalidate=120',
   '/api/radar': 'public, s-maxage=20, stale-while-revalidate=40',
   '/api/tape': 'public, s-maxage=10, stale-while-revalidate=20',
+  '/api/kols': 'public, s-maxage=1800, stale-while-revalidate=3600',
 };
 
 function send(res, status, body, cacheControl = 'no-store') {
@@ -98,6 +113,21 @@ export async function handleApi(req, res) {
       if (!SOLANA_ADDRESS.test(mint)) send(res, 400, { error: 'Pass a Solana mint address.' });
       else if (!takeBudget(`tape:${clientIp(req)}`, TAPE_REQUEST_COST)) send(res, 429, { error: 'Too many requests. Try again in a minute.' });
       else send(res, 200, await getTape(mint), EDGE_CACHE['/api/tape']);
+    } else if (url.pathname === '/api/kols') {
+      const mint = url.searchParams.get('mint') ?? '';
+      if (!SOLANA_ADDRESS.test(mint)) send(res, 400, { error: 'Pass a Solana mint address.' });
+      else if (!takeBudget(`kols:${clientIp(req)}`, KOLS_REQUEST_COST)) send(res, 429, { error: 'Too many requests. Try again in a minute.' });
+      else {
+        try {
+          // Only CoinGecko-listed Solana tokens: random mints cannot burn the 200-call daily quota.
+          if (!(await isListedMint(mint))) send(res, 404, { error: 'KOL data covers tokens listed on CoinGecko.' });
+          else send(res, 200, await getKols(mint), EDGE_CACHE['/api/kols']);
+        } catch (error) {
+          console.error(`[api] kols ${mint}: ${error.message}`);
+          if (error instanceof KolError) send(res, error.status, { error: error.message });
+          else send(res, 502, { error: 'KOL data is unavailable right now.' });
+        }
+      }
     } else if (url.pathname === '/api/radar') {
       send(res, 200, await getRadar(), EDGE_CACHE['/api/radar']);
     } else if (url.pathname === '/api/tokens') {

@@ -1,6 +1,7 @@
 import { cgGet, coingeckoClient } from '../coingecko.js';
 import { SOLANA_ADDRESS } from '../onchain.js';
 import { linkCatalysts } from './link.js';
+import { fetchPromotions } from './promotion.js';
 import { moveTiming } from './timing.js';
 
 // Gathers catalyst evidence from CoinGecko for a mover and links it. Each
@@ -107,6 +108,10 @@ export function tokenProfile(infoResponse) {
     freezeAuthority: typeof a.freeze_authority === 'string' ? a.freeze_authority : null,
     honeypot: typeof a.is_honeypot === 'string' ? a.is_honeypot : null,
     devHolding: a.developer_holding_percentage ?? null,
+    twitter: typeof a.twitter_handle === 'string' ? a.twitter_handle : null,
+    telegram: typeof a.telegram_handle === 'string' ? a.telegram_handle : null,
+    websites: list(a.websites).filter((url) => typeof url === 'string'),
+    description: typeof a.description === 'string' ? a.description : null,
   };
 }
 
@@ -116,6 +121,12 @@ export async function profileFor(address, client) {
   return remember(`profile:${address}`, CATALYST_TTL_MS, async () =>
     tokenProfile(await cgGet(`/onchain/networks/solana/tokens/${address}/info`, {}, client)),
   );
+}
+
+/** DexScreener paid promotions for a mint, cached like the other per-coin sources. */
+function promotionsFor(address) {
+  if (!SOLANA_ADDRESS.test(address ?? '')) return Promise.resolve(null);
+  return remember(`promotion:${address}`, CATALYST_TTL_MS, () => fetchPromotions(address));
 }
 
 async function timingFor(address, change24h, client) {
@@ -142,15 +153,16 @@ const cexDriven = (coin, dex) =>
 async function gather(coin, dex, client) {
   const id = coin.id;
   const failed = [];
-  const [timing, news, insights, sector, venues, profile] = await Promise.all([
+  const [timing, news, insights, sector, venues, profile, promotions] = await Promise.all([
     settle('timing', id, () => timingFor(dex?.address, coin.price_change_percentage_24h, client), failed),
     settle('news', id, () => cgGet('/news', { coin_id: id }, client), failed),
     settle('insights', id, () => cgGet('/insights', { coin_id: id }, client), failed),
     settle('sector', id, () => sectorFor(id, client), failed),
     cexDriven(coin, dex) ? settle('venues', id, () => venuesFor(id, client), failed) : null,
     settle('profile', id, () => profileFor(dex?.address, client), failed),
+    settle('promotion', id, () => promotionsFor(dex?.address), failed),
   ]);
-  const result = linkCatalysts({ coin, timing, news: list(news), insights: list(insights), dex, sector, venues, profile, unavailable: failed });
+  const result = linkCatalysts({ coin, timing, news: list(news), insights: list(insights), dex, sector, venues, profile, promotions, unavailable: failed });
   return { result, failed };
 }
 

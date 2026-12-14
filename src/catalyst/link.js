@@ -21,7 +21,11 @@ const CONCENTRATED_TOP10 = 0.4;
 
 const RANK = { strong: 2, possible: 1, none: 0 };
 const RANK_STRENGTH = { ticker: 3, name: 2, weak: 1 };
-const KIND_ORDER = ['launch', 'news', 'insight', 'sector'];
+const KIND_ORDER = ['launch', 'news', 'insight', 'promotion', 'sector'];
+const PROMOTION_LOOKBACK_MS = 24 * HOUR;
+const MAX_DESCRIPTION = 220;
+const X_HANDLE = /^[A-Za-z0-9_]{1,15}$/;
+const TELEGRAM_HANDLE = /^[A-Za-z0-9_]{5,32}$/;
 
 const time = (value) => {
   const ms = Date.parse(value);
@@ -118,6 +122,28 @@ function launchCandidate({ coin, dex, anchor, now, timing }) {
   };
 }
 
+/** Paid DexScreener promotion shortly before the leg: someone paid to push it. Never 'strong'. */
+function promotionCandidate({ coin, promotions, anchor, now }) {
+  if (!(coin.price_change_percentage_24h > 0) || !Array.isArray(promotions)) return null;
+  const reference = anchor ?? now;
+  const window = anchor === null ? PROMOTION_LOOKBACK_MS : LEAD_WINDOW_MS;
+  const before = promotions.filter((event) => {
+    const at = time(event.at);
+    return at !== null && at <= reference + LEAD_GRACE_MS && reference - at <= window && event.kind !== 'profile';
+  });
+  if (before.length === 0) return null;
+  const best = [...before].sort((a, b) => time(b.at) - time(a.at))[0];
+  const gap = reference - time(best.at);
+  const when =
+    anchor === null ? `${relativeSpan(gap)} ago` : gap >= 0 ? `${relativeSpan(gap)} before the sharpest leg` : 'as the sharpest leg began';
+  return {
+    kind: 'promotion',
+    confidence: 'possible',
+    verdict: `Possible catalyst: someone paid for ${best.phrase} ${when}. Paid promotion puts a token in front of DexScreener's traders; it shows a push, not that the push caused the move.`,
+    promotion: best,
+  };
+}
+
 function sectorCandidate(coin, sector) {
   const change = coin.price_change_percentage_24h;
   if (!sector || !Number.isFinite(sector.change) || Math.abs(sector.change) < SECTOR_MIN_PCT) return null;
@@ -132,7 +158,7 @@ function sectorCandidate(coin, sector) {
   };
 }
 
-function fallback({ dex, venues, newsChecked }) {
+function fallback({ dex, venues, newsChecked, promotionsChecked }) {
   const top = (venues ?? []).slice(0, 2);
   if (top.length > 0) {
     const where = top.map((venue) => `${venue.name} (${Math.round(venue.share * 100)}%)`).join(' and ');
@@ -149,7 +175,7 @@ function fallback({ dex, venues, newsChecked }) {
   return {
     kind: 'flow',
     confidence: 'none',
-    verdict: `No published catalyst in CoinGecko news or insights, so this looks flow-driven: trading itself moved the price${trades}, not a headline.`,
+    verdict: `No published catalyst in CoinGecko news or insights${promotionsChecked ? ' and no paid DexScreener promotion before it' : ''}, so this looks flow-driven: trading itself moved the price${trades}, not a headline.`,
   };
 }
 
@@ -171,7 +197,54 @@ function timingSentence(timing) {
   return `Sharpest leg: ${formatPct(timing.change)} in ${timing.minutes} min from ${utcClock(time(timing.start))}${volume}.`;
 }
 
-function buildTimeline({ timing, stories, launch, anchor, causeId }) {
+/** Promotions near the move: before it they lead, after it they are coverage. */
+function promotionEntries(promotions, anchor, now, causeAt, up) {
+  if (!Array.isArray(promotions)) return [];
+  const from = (anchor ?? now) - (anchor === null ? PROMOTION_LOOKBACK_MS : LEAD_WINDOW_MS);
+  return promotions
+    .filter((event) => {
+      const at = time(event.at);
+      return at !== null && at >= from && at <= now;
+    })
+    .map((event) => ({
+      at: event.at,
+      type: 'promotion',
+      role: event.at === causeAt ? 'cause' : anchor !== null && time(event.at) > anchor + LEAD_GRACE_MS ? 'coverage' : up ? 'lead' : 'context',
+      // Promotion pushes a price up: before a drop it is context, not a cause.
+      note: !up && (anchor === null || time(event.at) <= anchor + LEAD_GRACE_MS) ? 'came before a drop, not counted' : null,
+      label: event.label,
+      source: 'DexScreener',
+      url: event.url,
+    }));
+}
+
+// A token controls its own website link: show the real hostname so a lookalike domain is visible.
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+};
+
+/** The project's own description and links, from GeckoTerminal token info. Third-party text: validated and capped. */
+function projectOf(profile) {
+  if (!profile) return null;
+  const links = [
+    X_HANDLE.test(profile.twitter ?? '') ? { label: 'X', url: `https://x.com/${profile.twitter}` } : null,
+    TELEGRAM_HANDLE.test(profile.telegram ?? '') ? { label: 'Telegram', url: `https://t.me/${profile.telegram}` } : null,
+    ...(Array.isArray(profile.websites) ? profile.websites : [])
+      .filter((url) => typeof url === 'string' && url.length <= 200 && /^https:\/\/[^\s]+$/.test(url))
+      .slice(0, 2)
+      .map((url) => ({ label: /^https:\/\/(x|twitter)\.com\//.test(url) ? 'X community' : hostOf(url), url }))
+      .filter((link) => link.label),
+  ].filter(Boolean);
+  const description = clip(profile.description?.trim(), MAX_DESCRIPTION);
+  if (links.length === 0 && !description) return null;
+  return { description: description || null, links };
+}
+
+function buildTimeline({ timing, stories, launch, anchor, causeId, promotions = [] }) {
   const entries = [];
   if (timing) {
     entries.push({ at: timing.start, type: 'move', role: 'move', label: `Sharpest leg starts: ${formatPct(timing.change)} in ${timing.minutes} min` });
@@ -190,6 +263,7 @@ function buildTimeline({ timing, stories, launch, anchor, causeId }) {
       url: story.url,
     });
   }
+  entries.push(...promotions);
   // Keep the move and the cited cause; fill the rest with the latest entries.
   const pinned = entries.filter((entry) => entry.role === 'move' || entry.role === 'cause');
   const rest = entries.filter((entry) => !pinned.includes(entry)).sort((a, b) => time(b.at) - time(a.at)).slice(0, Math.max(0, MAX_TIMELINE - pinned.length));
@@ -203,14 +277,20 @@ const relativeOffset = (ms) => (Math.abs(ms) < 60000 ? 'at the move' : `${relati
 /**
  * @returns {{confidence: 'strong'|'possible'|'none', kind: string, verdict: string, timing: string|null, amplifiers: string[], timeline: object[], checked: string[]}}
  */
-export function linkCatalysts({ coin, timing = null, news = [], insights = [], dex = null, sector = null, venues = null, profile = null, unavailable = [], now = Date.now() }) {
+export function linkCatalysts({ coin, timing = null, news = [], insights = [], dex = null, sector = null, venues = null, profile = null, promotions = null, unavailable = [], now = Date.now() }) {
   const anchor = timing ? time(timing.start) : null;
   const stories = storyEvidence({ coin, news: news ?? [], insights: insights ?? [], anchor, now });
   const launch = graduationCandidate({ coin, profile, anchor, now, timing }) ?? launchCandidate({ coin, dex, anchor, now, timing });
-  const candidates = [launch, storyCandidate(stories, anchor, timing, now), sectorCandidate(coin, sector)].filter(Boolean);
+  const promotion = promotionCandidate({ coin, promotions, anchor, now });
+  const candidates = [launch, storyCandidate(stories, anchor, timing, now), promotion, sectorCandidate(coin, sector)].filter(Boolean);
   const best = candidates.sort((a, b) => RANK[b.confidence] - RANK[a.confidence] || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))[0];
   const newsChecked = !(unavailable.includes('news') && unavailable.includes('insights'));
-  const pick = best ?? fallback({ dex, venues, newsChecked });
+  const promotionsChecked = Array.isArray(promotions) && !unavailable.includes('promotion');
+  const up = coin.price_change_percentage_24h > 0;
+  const nearby = promotionEntries(promotions, anchor, now, null, up);
+  // Only claim "no promotion before it" when there truly was none in the window.
+  const noPromotion = promotionsChecked && !nearby.some((entry) => entry.role !== 'coverage');
+  const pick = best ?? fallback({ dex, venues, newsChecked, promotionsChecked: noPromotion });
   return {
     confidence: pick.confidence,
     kind: pick.kind,
@@ -222,7 +302,15 @@ export function linkCatalysts({ coin, timing = null, news = [], insights = [], d
       venues: pick.kind === 'venue' ? (venues ?? []).slice(0, 2).filter((venue) => venue.id).map(({ id, name }) => ({ id, name })) : [],
     },
     amplifiers: amplifiers({ profile }),
-    timeline: buildTimeline({ timing, stories, launch: pick.kind === 'launch' ? launch : null, anchor, causeId: pick.story?.id }),
+    project: projectOf(profile),
+    timeline: buildTimeline({
+      timing,
+      stories,
+      launch: pick.kind === 'launch' ? launch : null,
+      anchor,
+      causeId: pick.story?.id,
+      promotions: promotionEntries(promotions, anchor, now, pick.kind === 'promotion' ? pick.promotion.at : null, up),
+    }),
     checked: [
       ['news', 'CoinGecko news'],
       ['insights', 'CoinGecko insights'],
@@ -232,6 +320,7 @@ export function linkCatalysts({ coin, timing = null, news = [], insights = [], d
     ]
       .filter(([source]) => !unavailable.includes(source))
       .map(([, label]) => label)
-      .concat(venues ? ['exchange volume'] : []),
+      .concat(venues ? ['exchange volume'] : [])
+      .concat(promotionsChecked ? ['DexScreener promotions'] : []),
   };
 }

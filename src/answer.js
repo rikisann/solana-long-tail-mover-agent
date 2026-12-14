@@ -5,7 +5,7 @@ import { formatPct } from './format.js';
 
 const LEVEL = { high: 'Red flags', caution: 'Some cautions', lower: 'No flags found', unknown: 'Too little data' };
 
-const KIND = { venue: 'Exchange-driven', flow: 'Flow-driven', sector: 'Sector move', launch: 'Launch' };
+const KIND = { venue: 'Exchange-driven', flow: 'Flow-driven', sector: 'Sector move', launch: 'Launch', promotion: 'Paid promotion' };
 
 /** Chip label for what drove a move, or null when nothing was named. */
 export function causeLabel(catalyst) {
