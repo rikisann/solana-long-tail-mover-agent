@@ -3,6 +3,7 @@ import { formatPct, formatPrice, formatUsd } from '../../../src/format.js';
 import ChangePill from './ChangePill.jsx';
 import CoinGeckoCredit from './CoinGeckoCredit.jsx';
 import CoinGeckoLinks from './CoinGeckoLinks.jsx';
+import LiveTape from './LiveTape.jsx';
 import OnchainPanel from './OnchainPanel.jsx';
 import PriceChart from './PriceChart.jsx';
 import RiskCard from './RiskCard.jsx';
@@ -157,6 +158,7 @@ export default function TokenCard({ token, rank, saved, onSaved, context = null,
         </aside>
 
         <div className="tv-body">
+          {token.dex?.address && <LiveTape mint={token.dex.address} />}
           <AgentBrief explanation={token.explanation} secondary={Boolean(token.catalyst)} />
           {(token.track || token.risk) && (
             <div className="decide">

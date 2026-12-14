@@ -1,7 +1,9 @@
 import { parseQuestion, resolveToken, resolverDeps } from '../src/ask.js';
 import { coingeckoClient } from '../src/coingecko.js';
+import { SOLANA_ADDRESS } from '../src/onchain.js';
 import { loadRadar } from '../src/radar.js';
 import { buildMoversReport, buildTokensReport } from '../src/report.js';
+import { buildTape, fetchTopTraders, fetchTrades } from '../src/tape.js';
 import { clientIp, handleRpc, takeBudget } from './rpc.js';
 
 const CACHE_TTL_MS = 60_000;
@@ -41,6 +43,18 @@ const getMovers = () => cached('movers', () => buildMoversReport());
 // Shared by every viewer: 2 CoinGecko calls per 20s however many people watch.
 const RADAR_TTL_MS = 20_000;
 const getRadar = () => cached('radar', () => loadRadar(), RADAR_TTL_MS);
+
+// Live tape: trades refresh every 10s, the smart-money list every 5 min, both shared per mint.
+const TRADES_TTL_MS = 10_000;
+const TRADERS_TTL_MS = 5 * 60_000;
+const TAPE_REQUEST_COST = 10; // ~24 tape refreshes a minute per IP
+async function getTape(mint) {
+  const [trades, traders] = await Promise.all([
+    cached(`trades:${mint}`, () => fetchTrades(mint), TRADES_TTL_MS),
+    cached(`traders:${mint}`, () => fetchTopTraders(mint), TRADERS_TTL_MS),
+  ]);
+  return { mint, generatedAt: new Date().toISOString(), ...buildTape(trades, traders, mint) };
+}
 
 export function parseIds(raw) {
   if (typeof raw !== 'string' || raw.trim() === '') return { error: 'ids is required' };
@@ -88,6 +102,11 @@ export async function handleApi(req, res) {
   try {
     if (url.pathname === '/api/movers') {
       send(res, 200, await getMovers());
+    } else if (url.pathname === '/api/tape') {
+      const mint = url.searchParams.get('mint') ?? '';
+      if (!SOLANA_ADDRESS.test(mint)) send(res, 400, { error: 'Pass a Solana mint address.' });
+      else if (!takeBudget(`tape:${clientIp(req)}`, TAPE_REQUEST_COST)) send(res, 429, { error: 'Too many requests. Try again in a minute.' });
+      else send(res, 200, await getTape(mint));
     } else if (url.pathname === '/api/radar') {
       send(res, 200, await getRadar());
     } else if (url.pathname === '/api/tokens') {

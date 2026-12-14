@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatPct, formatPrice, formatUsd } from '../../../src/format.js';
 import { fetchRadar } from '../lib/api.js';
+import LiveTape from './LiveTape.jsx';
 import TokenIcon from './TokenIcon.jsx';
 
 const POLL_MS = 20_000;
@@ -80,6 +81,7 @@ function FlowBar({ tx }) {
 
 function RadarRow({ row, fresh, index, onAsk }) {
   const token = { image: row.image, symbol: row.symbol };
+  const [tape, setTape] = useState(false);
   return (
     <li className={fresh ? 'rd-row fresh' : 'rd-row'} style={{ '--i': index }}>
       <div className="rd-main">
@@ -131,7 +133,11 @@ function RadarRow({ row, fresh, index, onAsk }) {
           ))}
         </ul>
       )}
+      {tape && <LiveTape mint={row.mint} compact />}
       <div className="rd-actions">
+        <button type="button" className="ghost" aria-expanded={tape} onClick={() => setTape((open) => !open)}>
+          {tape ? 'Hide trades' : 'Live trades'}
+        </button>
         {row.coinId ? (
           <button type="button" className="ghost" onClick={() => onAsk(`Why is ${row.symbol} moving?`, row.coinId)}>
             Ask the agent
