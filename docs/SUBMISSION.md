@@ -24,6 +24,12 @@ Solana tokens jump 50–800% in a day, and every chart shows *that* it moved, ne
 2. **What usually happened next?** The agent measured 1,000+ past 24h moves of 20% or more across ~700 Solana tokens over four months of CoinGecko hourly history. Today's move is matched to the closest group (direction, size, volume surge). The card shows the median next-24h outcome with a 90% interval, how often moves kept going, and how often they gave back half. There's no look-ahead, uncertainty is shown, and it says "No clear tendency" when the data has none.
 3. **What can hurt you here?** Mint and freeze authority, holder concentration, developer share, DEX liquidity, and the real price impact of a $1,000 buy, quoted live from Jupiter. Unknowns are shown as unknown, never as a pass.
 
+Three live tools sit on top:
+
+- **Radar: moves starting now.** Every 20 seconds it reads CoinGecko's 5-minute and 1-hour trending Solana pools and surfaces moves whose last 5 minutes outrun their hour, before they reach any 24h list. Traps are flagged first: one-way flow (thousands of buyers, a handful of sellers: the honeypot signature), pools opened minutes ago, thin liquidity, and copycat tickers trending under one symbol.
+- **Live trade tape.** On-chain trades refreshed every 10 seconds, with the wallets that made the most realized profit on that token marked (CoinGecko top traders), so "the #2 most profitable wallet just sold $4.2K" is the headline. It warns when sub-dollar bot trades pad the activity.
+- **Ask about any Solana token.** Name, symbol or mint: *why did BONK move? is WIF safe? who is buying POPCAT?* The answer comes from the same evidence engine, not a chatbot guessing.
+
 Every card ends with **Verify on CoinGecko**: one-click links to the coin page, price history, the sector's category page, the exchanges named in the verdict, and the pool on GeckoTerminal.
 
 Users save tokens to a watchlist by signing a **Solana mainnet memo transaction**. The watchlist is read back from the wallet's own on-chain history, so it follows them to any device, with no server-side storage.
@@ -40,6 +46,9 @@ CoinGecko data drives every part of the product (Analyst plan, key kept server-s
 - `/coins/categories`: sector moves.
 - `/coins/{id}/tickers`: which exchanges carried the volume.
 - `/coins/{id}/market_chart/range`: four months of hourly history for the track record.
+- `/onchain/networks/solana/trending_pools` (5m and 1h): the live radar.
+- `/onchain/.../tokens/{mint}/trades` and `/top_traders`: the live trade tape and smart-money marks.
+- `/search` and `/coins/list` (platforms): resolving any token a user asks about.
 
 ## How Solana is used
 
@@ -49,14 +58,15 @@ CoinGecko data drives every part of the product (Analyst plan, key kept server-s
 
 ## Judging criteria, mapped
 
-- **Usefulness:** the three questions before a trade, answered with evidence. A trader would use it again next week.
-- **CoinGecko data drives it:** 10+ endpoints, and every claim links back to CoinGecko to verify.
+- **Usefulness:** the three questions before a trade, answered with evidence, plus a radar that catches moves as they start and flags the traps. A trader would keep it open.
+- **CoinGecko data drives it:** 15+ endpoints, from 4 months of history down to trades from the last 10 seconds, and every claim links back to CoinGecko to verify.
 - **Reliable, grounded agent (AI track):** it never invents a cause. It says "no published catalyst" or "no clear tendency" when the data says so, and the methodology is published (`scripts/audit-outcomes.js` checks stability).
 - **Solana integration:** signed mainnet memo watchlist, Jupiter routes, Solana DEX data.
-- **Execution:** live on Vercel, 40+ unit tests, reviewed for security (the key never reaches the browser; the RPC relay is allowlisted and memo-only).
+- **Execution:** live on Vercel with edge caching (one CoinGecko call serves every viewer), 78 unit tests, reviewed for security (the key never reaches the browser; the RPC relay is allowlisted and memo-only).
 
 ## Before you submit (checklist)
 
 - [ ] Upload `demo/out/demo.mp4` and paste the link above and in the form.
 - [ ] Open the live app once to check it loads.
+- [ ] Note for judges if asked: the demo video's save step runs on Solana devnet (the demo wallet holds no mainnet SOL); the live app saves on mainnet.
 - [ ] Submit on Superteam Earn before **Dec 15 2026, 23:59 UTC**.

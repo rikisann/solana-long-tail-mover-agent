@@ -2,7 +2,7 @@
 
 **Live demo: https://solana-long-tail-mover-agent.vercel.app** (wallet saves are real Solana mainnet transactions, about 0.000005 SOL each)
 
-Solana tokens move double digits in a day and the reason is buried in raw charts. This agent scans the Solana ecosystem on CoinGecko, ranks the most unusual 24h moves, and answers the three questions a trader has before acting: **why did it move** (evidence linked on a timeline, with a confidence rating), **what usually happens next** (outcomes of 1,000+ similar past moves, with uncertainty shown), and **what can hurt me here** (contract, holder and liquidity checks plus a live Jupiter price-impact quote). Every claim links back to CoinGecko so it can be checked in one click. Save a token to your watchlist by signing a Solana memo transaction: the watchlist is read back from your wallet's on-chain history, not from a local bookmark.
+Solana tokens move double digits in a day and the reason is buried in raw charts. This agent scans the Solana ecosystem on CoinGecko, ranks the most unusual 24h moves, and answers the three questions a trader has before acting: **why did it move** (evidence linked on a timeline, with a confidence rating), **what usually happens next** (outcomes of 1,000+ similar past moves, with uncertainty shown), and **what can hurt me here** (contract, holder and liquidity checks plus a live Jupiter price-impact quote). Every claim links back to CoinGecko so it can be checked in one click. Live on top of that: a **radar** of Solana moves starting in the last five minutes (with honeypot, fresh-pool and copycat traps flagged), a **live trade tape** that marks the wallets that made the most money on a token, and an **Ask** panel that explains any Solana token by name, symbol or mint. Save a token to your watchlist by signing a Solana memo transaction: the watchlist is read back from your wallet's on-chain history, not from a local bookmark.
 
 Built for the Solana Long Tail hackathon (Superteam × CoinGecko API), AI Agents track.
 
@@ -13,6 +13,10 @@ Built for the Solana Long Tail hackathon (Superteam × CoinGecko API), AI Agents
 | ![Track record and risk card](docs/screenshots/4-next-and-risk.png) | ![CEX-driven move](docs/screenshots/3-cex-driven-move.png) |
 | **On-chain DEX evidence** | **Verify on CoinGecko** |
 | ![On-chain evidence](docs/screenshots/5-onchain-evidence.png) | ![Verify on CoinGecko links](docs/screenshots/6-verify-on-coingecko.png) |
+| **Radar: moves starting now** | **Live trades with smart money marked** |
+| ![Radar](docs/screenshots/8-radar.png) | ![Live trade tape](docs/screenshots/7-live-tape.png) |
+| **Ask about any Solana token** | |
+| ![Ask panel](docs/screenshots/9-ask-any-token.png) | |
 
 ## What it does
 
@@ -41,6 +45,14 @@ Built for the Solana Long Tail hackathon (Superteam × CoinGecko API), AI Agents
 7. **What can hurt you here (risk card).** Mint and freeze authority, honeypot test (when GeckoTerminal ran one), top-10 holder share, developer holding, DEX liquidity, and the price impact of a $1,000 buy versus a $10 buy from Jupiter's quote API (`src/risk.js`, `src/jupiter.js`). Missing data shows as *unknown*, never as a pass; with too many unknowns the card says *Too little data*. A link opens the live route on Jupiter.
 8. **Verify on CoinGecko.** Each card links its claims to their source: the coin page, price history, the sector's category page, the exchanges named in a CEX verdict, and the top pool on GeckoTerminal, plus a *Built from CoinGecko API* line naming the endpoints behind that answer.
 9. **Watchlist view.** The app reads your wallet's signatures (`getSignaturesForAddress`), keeps only watch memos in transactions the wallet signed itself (so nobody can push tokens into your list), and shows each saved token with live CoinGecko data, its explanation and a link to the save transaction.
+10. **Radar: moves starting now** (`src/radar.js`). The 24h list is after the fact, so the radar reads CoinGecko's on-chain trending Solana pools (5-minute and 1-hour) every 20 seconds and keeps one row per token. Each gets a phase from its last 5 minutes against the hour's pace (*starting now* needs a fresh push on at least 2× the hour's trading rate; also *running*, *cooling off*, *dumping*) and trap flags:
+    - **One-way flow:** many buyers and almost no sellers in the last hour, the signature of a honeypot where sells fail.
+    - **Fresh pool** (under 90 minutes) and **thin liquidity** (under $25K).
+    - **Copycat ticker:** several different mints trending under the same symbol at once.
+
+    Listed tokens open in the Ask panel; every row links its pool on GeckoTerminal and can expand its live trades.
+11. **Live trade tape** (`src/tape.js`). The latest on-chain trades of a token, refreshed every 10 seconds, from CoinGecko token trades. Wallets with the highest realized profit on that token (CoinGecko top traders) are marked *#n PnL*, outsized trades are marked *Big*, and the headline leads with what the smart money just did ("The #2 most profitable wallet on this token sold $4.2K"). It warns when sub-dollar trades pad the activity, a common bot trick to reach trending lists. When the latest 300 trades cover less than 5 minutes, the window shrinks to what the data actually spans.
+12. **Ask about any token** (`src/ask.js`, `src/answer.js`). Type a question in the header (*why did BONK move?*, *is WIF safe?*, *what usually happens next for JUP?*, *who is buying POPCAT?*, or a pasted mint). The question picks a token, through CoinGecko `/search` or the mint-to-coin map, and an angle (why, risk, what next, on-chain). The answer comes from the same analysis as the cards, not from a language model, with "Not it?" alternatives and a button to open the full analysis.
 
 ## Run it
 
@@ -83,7 +95,7 @@ Saves go to **Solana mainnet** by default; a save costs the network fee, about 0
 
 ## How Coingecko API is used
 
-Token markets, 1h/24h/7d price-change and volume data from the CoinGecko API drive the mover ranking and every explanation the agent generates. CoinGecko's on-chain DEX data adds who traded each move: buys vs sells, the leading pool, and liquidity. The catalyst engine adds CoinGecko news (`/news`), insights (`/insights`), 15-min OHLCV, token info (holders, launchpad graduation), categories and exchange tickers to explain *why* each move happened. Four months of CoinGecko hourly price and volume history power the *what usually happened next* track record, and GeckoTerminal token security data (mint/freeze authority, holders, developer share) feeds the risk card. Every card ends with *Verify on CoinGecko* links (coin page, price history, category, exchanges, GeckoTerminal pool), so users go to CoinGecko to check the agent's work. Data by CoinGecko API is credited wherever it appears.
+Token markets, 1h/24h/7d price-change and volume data from the CoinGecko API drive the mover ranking and every explanation the agent generates. CoinGecko's on-chain DEX data adds who traded each move: buys vs sells, the leading pool, and liquidity. The catalyst engine adds CoinGecko news (`/news`), insights (`/insights`), 15-min OHLCV, token info (holders, launchpad graduation), categories and exchange tickers to explain *why* each move happened. Four months of CoinGecko hourly price and volume history power the *what usually happened next* track record, and GeckoTerminal token security data (mint/freeze authority, holders, developer share) feeds the risk card. The live layer adds CoinGecko on-chain trending pools (5m and 1h) for the radar, token trades and top traders for the trade tape, and `/search` to resolve any token a user asks about. Every card ends with *Verify on CoinGecko* links (coin page, price history, category, exchanges, GeckoTerminal pool), so users go to CoinGecko to check the agent's work. Data by CoinGecko API is credited wherever it appears.
 
 ## How Solana is used
 
@@ -96,7 +108,10 @@ src/            CoinGecko client, mover ranking, on-chain DEX summary, explanati
 src/catalyst/   why it moved: move timing, headline matching, evidence linking
 src/track/      what usually happened next: outcome measurement + generated history
 src/risk.js     risk checklist; src/jupiter.js price impact; src/decision.js wires both
-server/         /api/movers and /api/tokens (key stays server-side) + static server
+server/         /api/movers, /api/tokens, /api/ask, /api/radar, /api/tape (key stays server-side) + static server
+src/radar.js    moves starting now: phases and trap flags from trending pools
+src/tape.js     live trades, smart-money marks, dust warning
+src/ask.js      question parsing and token resolution; src/answer.js composes the reply
 web/            React UI: mover list, explanation card, wallet connect, watchlist
 web/src/lib/    memo format + Solana transaction/watchlist helpers
 scripts/        devnet smoke test, track-record backfill and audit
