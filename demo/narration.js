@@ -1,5 +1,7 @@
 // Voiceover, built from the same movers snapshot the recording serves, so the
 // voice and the screen always say the same numbers.
+import { kolStory } from '../src/kol.js';
+
 export const VOICE = 'en-US-AndrewNeural';
 export const RATE = '+10%';
 
@@ -8,10 +10,14 @@ const pct = (value) => `${words(value)} percent`;
 const signedPct = (value) => (Math.abs(value) < 0.5 ? 'flat' : `${value < 0 ? 'minus ' : 'plus '}${pct(value)}`);
 const spokenName = (token) => token.name.replace(/\s*\(.*\)$/, '');
 
-/** Picks the tokens each scene talks about. */
-export function pickTokens(snapshot) {
+/** Movers with every panel the hero scenes show. */
+export const heroCandidates = (snapshot) => snapshot.movers.filter((token) => token.catalyst && token.track && token.risk && token.dex?.address);
+
+/** Picks the tokens each scene talks about; heroMint prefers a token whose KOL panel has rows. */
+export function pickTokens(snapshot, { heroMint = null } = {}) {
   const movers = snapshot.movers;
-  const hero = movers.find((token) => token.catalyst && token.track && token.risk && token.dex?.address) ?? movers[0];
+  const candidates = heroCandidates(snapshot);
+  const hero = candidates.find((token) => token.dex.address === heroMint) ?? candidates[0] ?? movers[0];
   const cex = movers.find((token) => token !== hero && token.catalyst?.kind === 'venue') ?? null;
   return { hero, cex };
 }
@@ -49,8 +55,25 @@ function riskLine(hero) {
   return `Before anyone trades, it shows what can hurt you: mint and freeze authority, holder concentration, liquidity, and the price impact of a thousand-dollar buy, quoted live from Jupiter. ${flagText}`;
 }
 
-export function buildScenes(snapshot, { cluster = 'mainnet-beta' } = {}) {
-  const { hero, cex } = pickTokens(snapshot);
+function kolLine(hero, kols) {
+  const legStart = hero.catalyst?.timeline?.find((entry) => entry.type === 'move')?.at ?? null;
+  const story = kolStory(kols, legStart, hero.symbol, kols.posts ?? []);
+  const soldAfter = story.rows.filter((row) => row.sellsAfter).length;
+  // Counted over the rows the panel shows, worded the way the panel words it.
+  const scope = story.rows.length === kols.count ? 'Of these' : `Of the ${story.rows.length} that put in the most SOL`;
+  const facts = [
+    story.beforeLeg !== null ? `${scope}, ${story.beforeLeg === 0 ? 'none' : story.beforeLeg} first traded it before the sharpest leg.` : null,
+    soldAfter > 0 ? `${soldAfter} sold some after it.` : null,
+  ].filter(Boolean);
+  return (
+    `Memecoins also move on who is in them. MadeOnSol tracks wallets linked to public KOL accounts: ${kols.count} of them traded ${spokenName(hero)}. ` +
+    `${facts.join(' ')}${facts.length ? ' ' : ''}It also searches their X posts for the token's address. ` +
+    'Facts and their order only, never a claim about intent.'
+  );
+}
+
+export function buildScenes(snapshot, { cluster = 'mainnet-beta', heroMint = null, kols = null } = {}) {
+  const { hero, cex } = pickTokens(snapshot, { heroMint });
   const context = snapshot.context;
   const network = cluster === 'mainnet-beta' ? 'on Solana mainnet' : `on Solana ${cluster} for this recording`;
   return [
@@ -72,6 +95,7 @@ export function buildScenes(snapshot, { cluster = 'mainnet-beta' } = {}) {
       id: 'tape',
       text: 'And who is trading it right now: a live tape of on-chain trades from CoinGecko, refreshed every ten seconds. The wallets that made the most money on this token are marked, and it warns when bots pad the trade count with dust.',
     },
+    kols?.count > 0 && { id: 'kols', text: kolLine(hero, kols) },
     cex && {
       id: 'cex',
       text: `Now ${spokenName(cex)}: ${signedPct(cex.change24h)}, but almost none of its volume touched Solana DEX pools. The agent names the exchanges where the move actually happened.`,

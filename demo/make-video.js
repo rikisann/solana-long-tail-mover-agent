@@ -2,7 +2,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { buildScenes, pickTokens, RATE, VOICE } from './narration.js';
+import { buildScenes, heroCandidates, pickTokens, RATE, VOICE } from './narration.js';
 import { overlayScript } from './overlay.js';
 import { loadTestKeypair, testWalletScript } from './test-wallet.js';
 import { renderVoice } from './tts.js';
@@ -45,6 +45,16 @@ async function snapshot() {
   const data = await res.json();
   writeFileSync(file, JSON.stringify(data));
   return data;
+}
+
+/** First hero candidate whose KOL panel has rows; each check spends MadeOnSol quota, so at most a few. */
+async function heroWithKols(data) {
+  for (const token of heroCandidates(data).slice(0, 4)) {
+    const res = await fetch(`${APP}/api/kols?mint=${token.dex.address}`);
+    const kols = res.ok ? await res.json() : null;
+    if (kols?.count > 0) return { heroMint: token.dex.address, kols };
+  }
+  return { heroMint: null, kols: null };
 }
 
 /** CDP screencast: sharp frames with real timestamps, written as they arrive. */
@@ -118,8 +128,8 @@ async function warmWatchlist(context) {
   await warm.close();
 }
 
-async function record(scenes, voice, data) {
-  const { hero, cex } = pickTokens(data);
+async function record(scenes, voice, data, heroMint) {
+  const { hero, cex } = pickTokens(data, { heroMint });
   const keypair = loadTestKeypair(join(ROOT, '.keys/devnet-test.json'));
   const browser = await chromium.launch({ args: ['--hide-scrollbars'] });
   const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: SCALE, colorScheme: 'dark' });
@@ -179,6 +189,12 @@ async function record(scenes, voice, data) {
     await page.locator('.tape-list').waitFor({ timeout: 20000 }).catch(() => {});
     await sleep(600);
     await d.demo('ring', '.tape');
+  });
+  await d.scene('kols', async () => {
+    await d.show('.kols', { ring: false, block: 'start' });
+    await page.locator('.kols .tape-headline').waitFor({ timeout: 30000 }).catch(() => {});
+    await sleep(600);
+    await d.demo('ring', '.kols');
   });
   if (cex) {
     await d.scene('cex', async () => {
@@ -281,13 +297,15 @@ buildApp();
 const server = await startServer();
 try {
   const data = await snapshot();
-  const scenes = buildScenes(data, { cluster: CLUSTER });
+  const { heroMint, kols } = await heroWithKols(data);
+  console.log(kols ? `Hero with ${kols.count} KOL wallets` : 'No candidate has KOL rows; skipping the KOL scene');
+  const scenes = buildScenes(data, { cluster: CLUSTER, heroMint, kols });
   writeFileSync(join(OUT, 'narration.txt'), scenes.map((scene) => `[${scene.id}] ${scene.text}`).join('\n\n'));
   mkdirSync(join(OUT, 'voice'), { recursive: true });
   const voice = await renderVoice(scenes, { voice: VOICE, rate: RATE, outDir: join(OUT, 'voice') });
   const total = Object.values(voice).reduce((sum, track) => sum + track.duration, 0);
   console.log(`Voiceover: ${scenes.length} scenes, ${total.toFixed(1)}s`);
-  const recording = await record(scenes, voice, data);
+  const recording = await record(scenes, voice, data, heroMint);
   const file = assemble(recording);
   console.log(`Video: ${file}`);
 } finally {

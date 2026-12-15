@@ -24,10 +24,11 @@ Solana tokens jump 50–800% in a day, and every chart shows *that* it moved, ne
 2. **What usually happened next?** The agent measured 1,000+ past 24h moves of 20% or more across ~700 Solana tokens over four months of CoinGecko hourly history. Today's move is matched to the closest group (direction, size, volume surge). The card shows the median next-24h outcome with a 90% interval, how often moves kept going, and how often they gave back half. There's no look-ahead, uncertainty is shown, and it says "No clear tendency" when the data has none.
 3. **What can hurt you here?** Mint and freeze authority, holder concentration, developer share, DEX liquidity, and the real price impact of a $1,000 buy, quoted live from Jupiter. Unknowns are shown as unknown, never as a pass.
 
-Three live tools sit on top:
+Four live tools sit on top:
 
 - **Radar: moves starting now.** Every 20 seconds it reads CoinGecko's 5-minute and 1-hour trending Solana pools and surfaces moves whose last 5 minutes outrun their hour, before they reach any 24h list. Traps are flagged first: one-way flow (thousands of buyers, a handful of sellers: the honeypot signature), pools opened minutes ago, thin liquidity, and copycat tickers trending under one symbol.
 - **Live trade tape.** On-chain trades refreshed every 10 seconds, with the wallets that made the most realized profit on that token marked (CoinGecko top traders), so "the #2 most profitable wallet just sold $4.2K" is the headline. It warns when sub-dollar bot trades pad the activity.
+- **Known KOL wallets.** Which of ~1,300 KOL wallets tracked by MadeOnSol traded the token: SOL in and out, who was in before the sharpest leg, who sold after it, realized profit from CoinGecko top traders, and their recent X posts naming the token's mint (via twitterapi.io). It states on-chain facts and their order only, never intent.
 - **Ask about any Solana token.** Name, symbol or mint: *why did BONK move? is WIF safe? who is buying POPCAT?* The answer comes from the same evidence engine, not a chatbot guessing.
 
 Every card ends with **Verify on CoinGecko**: one-click links to the coin page, price history, the sector's category page, the exchanges named in the verdict, and the pool on GeckoTerminal.
@@ -66,7 +67,7 @@ CoinGecko data drives every part of the product (Analyst plan, key kept server-s
 
 ## Before you submit (checklist)
 
-- [ ] Add `MADEONSOL_API_KEY` in Vercel (Project → Settings → Environment Variables, Production), then redeploy, so the KOL panel shows on the live site.
+- [x] `MADEONSOL_API_KEY` and `TWITTERAPI_IO_KEY` set in Vercel Production; the KOL panel and its X posts are live.
 - [ ] Upload `demo/out/demo.mp4` and paste the link above and in the form.
 - [ ] Open the live app once to check it loads.
 - [ ] Note for judges if asked: the demo video's save step runs on Solana devnet (the demo wallet holds no mainnet SOL); the live app saves on mainnet.
