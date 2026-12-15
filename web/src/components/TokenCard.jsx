@@ -2,6 +2,7 @@ import { causeLabel } from '../../../src/answer.js';
 import { formatPct, formatPrice, formatUsd } from '../../../src/format.js';
 import ChangePill from './ChangePill.jsx';
 import KolPanel from './KolPanel.jsx';
+import XPulse from './XPulse.jsx';
 import CoinGeckoCredit from './CoinGeckoCredit.jsx';
 import CoinGeckoLinks from './CoinGeckoLinks.jsx';
 import LiveTape from './LiveTape.jsx';
@@ -145,6 +146,7 @@ function TradesAndKols({ token }) {
     <>
       <LiveTape mint={mint} />
       <KolPanel mint={mint} legStart={legStart} symbol={token.symbol} />
+      <XPulse id={token.id} />
     </>
   );
 }

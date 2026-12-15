@@ -96,7 +96,8 @@ function KolRow({ row }) {
 function xNote(kols) {
   if (!kols.x?.configured) return 'X posts are not checked on this deployment.';
   if (kols.x.error) return kols.x.error;
-  return 'X posts: posts from these KOLs in the last 7 days that contain the token’s mint address.';
+  const via = { twitterapi: ' (via twitterapi.io)', x: ' (via the X API)' }[kols.x.source] ?? '';
+  return `X posts${via}: posts from these KOLs in the last 7 days that contain the token’s mint address.`;
 }
 
 /** Which tracked KOL wallets traded this token, placed against the sharpest leg of the move. */

@@ -1,8 +1,9 @@
 import { KolError, fetchKolToken, fetchRoster, kolKey, kolView } from '../src/kol.js';
 import { fetchTopTraders } from '../src/tape.js';
-import { XError, fetchKolPosts, xDailyCap, xToken } from '../src/xposts.js';
+import { XError, postSources, shouldFallBack } from '../src/xposts.js';
 import { userCached } from './cache.js';
-import { sharedCached, sharedGet, sharedSet } from './shared-cache.js';
+import { BudgetError, withinDailyBudget } from './daily-budget.js';
+import { sharedCached } from './shared-cache.js';
 
 // Everything here is keyed by mint alone: nothing a caller sends changes what is
 // fetched, so no query string can spend the MadeOnSol quota or the X budget.
@@ -15,7 +16,6 @@ const KOL_TOKEN_TTL_S = 30 * 60;
 const POSTS_TTL_S = 30 * 60;
 const TRADERS_TTL_MS = 5 * MIN;
 const MAX_POST_HANDLES = 12;
-const POSTS_PER_SEARCH = 25;
 
 export { KolError };
 
@@ -50,32 +50,47 @@ const tradersFor = (mint) =>
     return null;
   });
 
-// X bills per post read: the daily count is shared by every instance, on top of
-// the per-instance cap inside fetchKolPosts.
-async function searchWithinBudget(handles, mint) {
-  const key = `xspend:${new Date().toISOString().slice(0, 10)}`;
-  const spent = Number(await sharedGet(key)) || 0;
-  if (spent + POSTS_PER_SEARCH > xDailyCap()) throw new XError('X search reached its daily budget.');
-  const posts = await fetchKolPosts({ handles, mint });
-  await sharedSet(key, spent + POSTS_PER_SEARCH, 2 * 24 * 60 * 60);
-  return posts;
+// Each source bills per post read, so each has its own daily cap. Only an outage
+// (network or 5xx) falls through to the next source: a source over its cap, out of
+// credit or rate-limited does not, so spend never quietly moves to the dearer one.
+async function searchSources(sources, handles, mint) {
+  let lastError = null;
+  for (const source of sources) {
+    try {
+      const { posts } = await withinDailyBudget(`posts-${source.name}`, {
+        cap: source.dailyCap,
+        estimate: source.perSearch,
+        run: () => source.search({ handles, mint }),
+        actual: (result) => Math.max(result.read, 1), // a search with no results is still billed
+        message: 'X search reached its daily budget.',
+      });
+      return { posts, source: source.name };
+    } catch (error) {
+      if (error instanceof BudgetError || !shouldFallBack(error)) throw error;
+      console.error(`[kols] x posts via ${source.name} ${mint}: ${error.message}`);
+      lastError = error;
+    }
+  }
+  throw lastError ?? new XError('No X source is configured.');
 }
 
 async function postsFor(mint, kols) {
+  const sources = postSources();
   const handles = kols.map((kol) => kol.handle).filter(Boolean).slice(0, MAX_POST_HANDLES);
-  if (!xToken() || handles.length === 0) return { posts: [], error: null };
+  if (sources.length === 0 || handles.length === 0) return { posts: [], source: null, error: null };
   try {
-    const posts = await sharedCached(`xposts:${mint}`, POSTS_TTL_S, () => searchWithinBudget(handles, mint));
-    return { posts, error: null };
+    const found = await sharedCached(`xposts:${mint}`, POSTS_TTL_S, () => searchSources(sources, handles, mint));
+    return { ...found, error: null };
   } catch (error) {
     console.error(`[kols] x posts ${mint}: ${error.message}`);
-    return { posts: [], error: error instanceof XError ? error.message : 'X posts are unavailable right now.' };
+    const known = error instanceof XError || error instanceof BudgetError;
+    return { posts: [], source: null, error: known ? error.message : 'X posts are unavailable right now.' };
   }
 }
 
 /**
  * Everything the KOL panel shows for one token. Costs at most 2 MadeOnSol calls per
- * token per 30 min (shared by every instance), plus at most one X search.
+ * token per 30 min (shared by every instance), plus one X search (two if the first source fails).
  */
 export async function getKols(mint) {
   if (!kolKey()) return { mint, configured: false };
@@ -95,6 +110,6 @@ export async function getKols(mint) {
     generatedAt: new Date().toISOString(),
     ...view,
     posts: x.posts,
-    x: { configured: Boolean(xToken()), error: x.error },
+    x: { configured: postSources().length > 0, source: x.source, error: x.error },
   };
 }

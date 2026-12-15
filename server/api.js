@@ -7,6 +7,7 @@ import { buildTape, fetchTopTraders, fetchTrades } from '../src/tape.js';
 import { cached, userCached } from './cache.js';
 import { KolError, getKols as loadKols, rosterForTape } from './kols.js';
 import { clientIp, handleRpc, takeBudget } from './rpc.js';
+import { BudgetError, XaiError, getXSummary, xSummaryEnabled } from './xsummary.js';
 
 const MAX_IDS = 50;
 const ID_PATTERN = /^[a-z0-9-]{1,100}$/;
@@ -43,6 +44,34 @@ async function getTape(mint) {
 const KOLS_TTL_MS = 30 * 60_000;
 const KOLS_REQUEST_COST = 10; // 24 token pages a minute per IP
 const getKols = (mint) => userCached(`kols:${mint}`, () => loadKols(mint), KOLS_TTL_MS);
+
+// "What is X saying?" (Grok): on demand only, one paid call per token an hour.
+const XSUMMARY_REQUEST_COST = 60; // 4 a minute per IP; the shared cache serves repeats
+const XSUMMARY_TTL_MS = 60 * 60_000;
+
+/** Name, ticker, mint and sharpest leg for a listed Solana token, from movers first. */
+async function tokenFacts(id) {
+  const mint = (await solanaAddresses()).get(id);
+  if (!mint) return null;
+  const { movers } = await getMovers();
+  const token = movers.find((t) => t.id === id) ?? (await getTokens([id])).tokens[0];
+  if (!token) return null;
+  const legStart = token.catalyst?.timeline?.find((entry) => entry.type === 'move')?.at ?? null;
+  return { id, name: token.name, symbol: token.symbol, mint, legStart };
+}
+
+async function sendXSummary(res, id) {
+  try {
+    const token = await tokenFacts(id);
+    if (!token) send(res, 404, { error: 'X summaries cover Solana tokens listed on CoinGecko.' });
+    else send(res, 200, await userCached(`xsummary:${id}`, () => getXSummary(token), XSUMMARY_TTL_MS), EDGE_CACHE['/api/xsummary']);
+  } catch (error) {
+    console.error(`[api] xsummary ${id}: ${error.message}`);
+    if (error instanceof BudgetError) send(res, 429, { error: error.message });
+    else if (error instanceof XaiError) send(res, 502, { error: error.message });
+    else send(res, 502, { error: 'The X summary is unavailable right now.' });
+  }
+}
 
 // Mints of CoinGecko-listed Solana tokens, rebuilt only when the address book refreshes.
 const mintSets = new WeakMap();
@@ -86,6 +115,8 @@ const EDGE_CACHE = {
   '/api/radar': 'public, s-maxage=20, stale-while-revalidate=40',
   '/api/tape': 'public, s-maxage=10, stale-while-revalidate=20',
   '/api/kols': 'public, s-maxage=1800, stale-while-revalidate=3600',
+  '/api/xsummary': 'public, s-maxage=1800, stale-while-revalidate=1800',
+  '/api/features': 'public, s-maxage=300, stale-while-revalidate=600',
 };
 
 function send(res, status, body, cacheControl = 'no-store') {
@@ -123,13 +154,26 @@ export async function handleApi(req, res) {
         try {
           // Only CoinGecko-listed Solana tokens: random mints cannot burn the 200-call daily quota.
           if (!(await isListedMint(mint))) send(res, 404, { error: 'KOL data covers tokens listed on CoinGecko.' });
-          else send(res, 200, await getKols(mint), EDGE_CACHE['/api/kols']);
+          else {
+            const kols = await getKols(mint);
+            // A failed X search should not blank the posts for the full 30 minutes.
+            if (kols.x?.error) userCached.forget(`kols:${mint}`);
+            send(res, 200, kols, kols.x?.error ? 'public, s-maxage=60' : EDGE_CACHE['/api/kols']);
+          }
         } catch (error) {
           console.error(`[api] kols ${mint}: ${error.message}`);
           if (error instanceof KolError) send(res, error.status, { error: error.message });
           else send(res, 502, { error: 'KOL data is unavailable right now.' });
         }
       }
+    } else if (url.pathname === '/api/xsummary') {
+      const id = url.searchParams.get('id') ?? '';
+      if (!ID_PATTERN.test(id)) send(res, 400, { error: 'Pass a CoinGecko coin id.' });
+      else if (!xSummaryEnabled()) send(res, 200, { id, configured: false });
+      else if (!takeBudget(`xsummary:${clientIp(req)}`, XSUMMARY_REQUEST_COST)) send(res, 429, { error: 'Too many requests. Try again in a minute.' });
+      else await sendXSummary(res, id);
+    } else if (url.pathname === '/api/features') {
+      send(res, 200, { xSummary: xSummaryEnabled() }, EDGE_CACHE['/api/features']);
     } else if (url.pathname === '/api/radar') {
       send(res, 200, await getRadar(), EDGE_CACHE['/api/radar']);
     } else if (url.pathname === '/api/tokens') {

@@ -86,8 +86,18 @@ export function takeBudget(ip, calls, now = Date.now()) {
 /** On Vercel the edge sets x-real-ip; elsewhere forwarded headers are client-controlled, so use the socket. */
 export function clientIp(req) {
   const real = req.headers['x-real-ip'];
-  if (process.env.VERCEL && typeof real === 'string' && real.trim()) return real.trim();
-  return req.socket?.remoteAddress || 'unknown';
+  if (process.env.VERCEL && typeof real === 'string' && real.trim()) return rateKey(real.trim());
+  return rateKey(req.socket?.remoteAddress || 'unknown');
+}
+
+/** One budget per IPv4 address, or per IPv6 /64: one host usually holds a whole /64. */
+export function rateKey(ip) {
+  if (!ip.includes(':') || /^::ffff:\d+\.\d+\.\d+\.\d+$/i.test(ip)) return ip.replace(/^::ffff:/i, '');
+  const [head, tail = ''] = ip.split('%')[0].toLowerCase().split('::');
+  const left = head ? head.split(':') : [];
+  const right = ip.includes('::') && tail ? tail.split(':') : [];
+  const full = ip.includes('::') ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right] : left;
+  return `${full.slice(0, 4).map((part) => part.replace(/^0+(?=.)/, '')).join(':')}::/64`;
 }
 
 /** Browsers send Sec-Fetch-Site; anything but our own origin is refused. */

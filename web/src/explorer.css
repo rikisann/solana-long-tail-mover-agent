@@ -1568,3 +1568,59 @@ button.link:hover {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+
+/* What X is saying (Grok) */
+.xpulse {
+  padding: 16px 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.xpulse-ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.xpulse-ask button {
+  flex: none;
+}
+
+.xpulse-points {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.xpulse-points li {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.xpulse-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.xpulse-sources a {
+  color: #c9a8ff;
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .xpulse-ask {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

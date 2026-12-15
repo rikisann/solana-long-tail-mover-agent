@@ -16,7 +16,7 @@ function makeCache(maxEntries) {
     while (store.size >= maxEntries) store.delete(store.keys().next().value);
   }
 
-  return function cached(key, load, ttl = DEFAULT_TTL_MS) {
+  function cached(key, load, ttl = DEFAULT_TTL_MS) {
     const now = Date.now();
     const hit = store.get(key);
     if (hit && now - hit.at < hit.ttl) return hit.value;
@@ -28,7 +28,11 @@ function makeCache(maxEntries) {
     });
     store.set(key, { at: now, ttl, value });
     return value;
-  };
+  }
+
+  /** Drops an entry, e.g. a degraded answer that should not be served for the full TTL. */
+  cached.forget = (key) => store.delete(key);
+  return cached;
 }
 
 /** For data every visitor shares: a handful of fixed keys. */
